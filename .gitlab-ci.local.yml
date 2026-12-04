@@ -127,7 +127,7 @@ build-tools:
     matrix:
       - TOOL: ["verilator"]
       - TOOL: ["surelog", "yosys", "axe"]
-      - TOOL: ["yslang", "bsg_sv2v", "bsg_fakeram"]
+      - TOOL: ["bsg_sv2v", "bsg_fakeram"]
   needs: [{job: build-image, optional: true}]
 
 scatter-tools:
