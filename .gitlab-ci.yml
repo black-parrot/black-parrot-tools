@@ -4,7 +4,7 @@ spec:
     # global
     platforms:
       type: array
-      default: ["centos7"]
+      default: ["ubuntu26.04", "rhel10"]
     # passthrough
     do_clean_run:
       type: boolean
