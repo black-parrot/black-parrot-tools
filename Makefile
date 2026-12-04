@@ -13,7 +13,6 @@ tools: ## standard tools
 tools: tools_lite
 	@+$(MAKE) build.surelog
 	@+$(MAKE) build.yosys
-	@+$(MAKE) build.yslang
 	@+$(MAKE) build.axe
 	@$(call bsg_fn_strip_binaries, $(BP_INSTALL_DIR))
 
