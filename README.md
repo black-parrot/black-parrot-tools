@@ -14,54 +14,46 @@ For most users, the following makefile targets will be the most useful:
     make tools_bsg;      # additional tools for BSG users
 
 
-There are also common Makefile targets to maintain the repository:
+Other useful targets (`make help` lists them all):
 
 
-    make checkout;       # checkout submodules. Should be done before building tools
-    make help;           # prints information about documented targets
-    make bleach_all;     # wipes the whole repo clean. Use with caution
+    make checkout;          # checks out every tool submodule
+    make clean;             # removes the work and install directories
 
-And some lesser tested, maintenance operations
-
-    make clean;          # cleans up submodule working directory
-    make tidy;           # unpatches submodules
-    make bleach;         # deinitializes submodules
-
-For advanced usage or debugging, standardized targets are provided for each tool.
-By default, these targets will only run if needed.
-Following is an example of these targets for building [Verilator](https://github.com/verilator/verilator):
+Each tool also has its own targets. Builds only run when needed: a tool rebuilds when its submodule moves or one of its patches changes.
+For example, for [Verilator](https://github.com/verilator/verilator):
 
 
-    make patch.verilator;   # checks out submodules and applies patches
-    make repatch.verilator; # forces patch
-    make build.verilator;   # builds the verilator binary
-    make rebuild.verilator; # forces build
+    make build.verilator;    # checks out the submodule and builds verilator if needed
+    make rebuild.verilator;  # forces a rebuild
+    make clean.verilator;    # removes its work directory and build stamp
+
+
+## Patches
+
+Local changes to a tool live in `patches/<tool>/` as `git format-patch` files.
+A patched tool builds from a scratch clone in `work/<tool>/src`, where the patches are applied with `git am --3way`.
+Submodule checkouts are never modified.
+If a patch stops applying after a submodule bump, the build fails and names it.
+To fix it, resolve the conflict in `work/<tool>/src`, finish with `git am --continue`, and regenerate the patches with `git format-patch`.
 
 
 ## Repository Structure
 
-Ideally, users will never have to dig around in here.
-Just in case, here is a brief overview of the important files in the repository.
 Submodules are omitted; explore them by following their hyperlinks.
-Files marked with [x] are not often interesting to users while files marked with [r] are useful to read and files marked with [w] may require user configuration. 
 
     +---black-parrot-tools
         |---.github
             |---workflows
-                |---ci.yml        # [r] GitHub Actions pipeline: image, tool builds, smoke tests
-        |---Makefile              # [r] toplevel targets to run
-        |---Makefile.common       # [x] macros, not often modified by users
-        |---Makefile.env          # [w] black-parrot-tools settings
-        |---mk
-            |---Makefile.tools              # [r] specific tool build targets
-            |---Makefile.smoke              # [r] smoke tests (make smoke, make smoke.<tool>)
+                |---ci.yml                  # GitHub Actions pipeline: images, tool builds, smoke tests
+        |---Makefile                        # all build, smoke test and maintenance targets
+        |---patches                         # local changes to tools, as git format-patch files
         |---docker
-            |---Dockerfile.ubuntu26.04      # [r] Dockerfile for Ubuntu 26.04 LTS
-            |---Dockerfile.rhel10           # [r] Dockerfile for RHEL 10 (AlmaLinux 10 base)
-            |---entrypoint.ubuntu26.04.sh   # [x] entrypoint wrapper for ubuntu26.04
-            |---entrypoint.rhel10.sh        # [x] entrypoint wrapper for rhel10
-            |---Makefile                    # [r] targets to create and run docker containers
-            |---requirements.txt            # [r] python requirements for docker image
+            |---Dockerfile.ubuntu26.04      # Dockerfile for Ubuntu 26.04 LTS
+            |---Dockerfile.rhel10           # Dockerfile for RHEL 10 (AlmaLinux 10 base)
+            |---entrypoint.<platform>.sh    # entrypoint wrapper for each image
+            |---Makefile                    # targets to create and run docker containers
+            |---requirements.txt            # python requirements for docker images
 
 
 ## Testing
@@ -78,11 +70,9 @@ To reproduce CI exactly, run `make smoke` inside a platform image (see Docker Co
 Most variables have sensible defaults.
 However, you may find these useful to override.
 
-    BP_DIR          ?= $(TOP)             ; # root, nominally black-parrot-tools/
-    BP_WORK_DIR     ?= $(BP_DIR)/work     ; # intermediate build directory
-    BP_INSTALL_DIR  ?= $(BP_DIR)/install  ; # final installation directory
-
-Additionally, if you have a different versions of Unix utilities you may find it useful to override their command in Makefile.common
+    BP_WORK_DIR     ?= ./work      ; # intermediate build directory
+    BP_INSTALL_DIR  ?= ./install   ; # installation directory (<superproject>/install when this repo is a submodule)
+    JOBS            ?= $(nproc)    ; # parallel jobs for each tool build
 
 ## Docker Containerization
 

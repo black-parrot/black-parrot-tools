@@ -115,15 +115,10 @@ jobs:
             -v "$GITHUB_WORKSPACE:$CTR_DIR" -w "$CTR_DIR" \
             -e BP_INSTALL_DIR="$CTR_DIR/install" \
             -e BP_WORK_DIR="$CTR_DIR/work" \
-            -e GIT_SSH_COMMAND="ssh -o BatchMode=yes" \
             -e TOOL -e JOBS="$(nproc)" \
             "$IMAGE" bash -c '
-              set -e
               git config --global --add safe.directory "*"
-              echo "[CI] doing makefile checkout"; make -j$JOBS checkout
-              echo "[CI] checking out $TOOL";    make -j$JOBS checkout.$TOOL
-              echo "[CI] patching $TOOL";        make -j$JOBS patch.$TOOL
-              echo "[CI] building $TOOL";        make -j$JOBS build.$TOOL
+              make build.$TOOL
             '
 
       - name: Pack installation
@@ -195,7 +190,6 @@ jobs:
           docker run --rm \
             -v "$GITHUB_WORKSPACE:$CTR_DIR" -w "$CTR_DIR" \
             -e BP_INSTALL_DIR="$CTR_DIR/install" \
-            -e GIT_SSH_COMMAND="ssh -o BatchMode=yes" \
             -e TOOL \
             "$IMAGE" bash -c '
               git config --global --add safe.directory "*"
