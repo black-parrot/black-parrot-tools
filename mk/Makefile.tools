@@ -24,6 +24,8 @@ $(eval $(call bsg_tgt_build_submodule,bsg_sv2v,$(BP_SV2V_DIR),$(BP_TOUCH_DIR),$(
 
 $(eval $(call bsg_tgt_build_submodule,surelog,$(BP_SURELOG_DIR),$(BP_TOUCH_DIR),$(BP_PATCH_DIR),$(BP_WORK_DIR)))
 %/.surelog_build:
+	@# Nested deps (e.g. capnproto) still declare cmake_minimum_required < 3.5, which CMake 4 rejects
+	@$(eval EXTRA_CONFIGURE_FLAGS += -DCMAKE_POLICY_VERSION_MINIMUM=3.5)
 	@$(call bsg_fn_default_cmake,$(@D),$<,$(BP_INSTALL_DIR),$(EXTRA_CONFIGURE_FLAGS))
 	@+$(MAKE) -C $(@D) install
 
@@ -37,16 +39,7 @@ $(eval $(call bsg_tgt_build_submodule,verilator,$(BP_VERILATOR_DIR),$(BP_TOUCH_D
 
 $(eval $(call bsg_tgt_build_submodule,yosys,$(BP_YOSYS_DIR),$(BP_TOUCH_DIR),$(BP_PATCH_DIR),$(BP_WORK_DIR)))
 %/.yosys_build:
-	@$(eval export PREFIX := $(BP_INSTALL_DIR))
-	@+$(MAKE) -C $< config-gcc
-	@+$(MAKE) -C $< install
-
-$(eval $(call bsg_tgt_build_submodule,yslang,$(BP_YSLANG_DIR),$(BP_TOUCH_DIR),$(BP_PATCH_DIR),$(BP_WORK_DIR)))
-%/.yslang_build:
-	@$(eval export YOSYS_PLUGIN_DIR := $(BP_INSTALL_DIR)/share/yosys/plugins)
-	@$(eval export YOSYS_PREFIX := $(BP_INSTALL_DIR)/bin/)
-	@+$(MAKE) build.yosys
-	@+$(MAKE) -C $<
-	@$(MKDIR) -p $(YOSYS_PLUGIN_DIR)
-	@$(CP) $</build/*.so $(YOSYS_PLUGIN_DIR)
-
+	@$(eval EXTRA_CONFIGURE_FLAGS := )
+	@$(call bsg_fn_default_cmake,$(@D),$<,$(BP_INSTALL_DIR),$(EXTRA_CONFIGURE_FLAGS))
+	@+$(MAKE) -C $(@D)
+	@+$(MAKE) -C $(@D) install

@@ -3,6 +3,7 @@ include $(TOP)/Makefile.common
 include $(TOP)/Makefile.env
 
 include $(BP_MK_DIR)/Makefile.tools
+include $(BP_MK_DIR)/Makefile.smoke
 
 tools_lite: ## minimal set of simulation tools
 tools_lite:
@@ -13,7 +14,6 @@ tools: ## standard tools
 tools: tools_lite
 	@+$(MAKE) build.surelog
 	@+$(MAKE) build.yosys
-	@+$(MAKE) build.yslang
 	@+$(MAKE) build.axe
 	@$(call bsg_fn_strip_binaries, $(BP_INSTALL_DIR))
 
