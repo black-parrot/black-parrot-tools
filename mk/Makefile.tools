@@ -24,6 +24,8 @@ $(eval $(call bsg_tgt_build_submodule,bsg_sv2v,$(BP_SV2V_DIR),$(BP_TOUCH_DIR),$(
 
 $(eval $(call bsg_tgt_build_submodule,surelog,$(BP_SURELOG_DIR),$(BP_TOUCH_DIR),$(BP_PATCH_DIR),$(BP_WORK_DIR)))
 %/.surelog_build:
+	@# Nested deps (e.g. capnproto) still declare cmake_minimum_required < 3.5, which CMake 4 rejects
+	@$(eval EXTRA_CONFIGURE_FLAGS += -DCMAKE_POLICY_VERSION_MINIMUM=3.5)
 	@$(call bsg_fn_default_cmake,$(@D),$<,$(BP_INSTALL_DIR),$(EXTRA_CONFIGURE_FLAGS))
 	@+$(MAKE) -C $(@D) install
 
