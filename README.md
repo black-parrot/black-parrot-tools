@@ -46,13 +46,15 @@ Submodules are omitted; explore them by following their hyperlinks.
 Files marked with [x] are not often interesting to users while files marked with [r] are useful to read and files marked with [w] may require user configuration. 
 
     +---black-parrot-tools
-        |---.gitlab-ci.common.yml # [x] YAML macros
-        |---.gitlab-ci.yml        # [r] CI pipelines for building images
+        |---.github
+            |---workflows
+                |---ci.yml        # [r] GitHub Actions pipeline: image, tool builds, smoke tests
         |---Makefile              # [r] toplevel targets to run
         |---Makefile.common       # [x] macros, not often modified by users
         |---Makefile.env          # [w] black-parrot-tools settings
         |---mk
             |---Makefile.tools              # [r] specific tool build targets
+            |---Makefile.smoke              # [r] smoke tests (make smoke, make smoke.<tool>)
         |---docker
             |---Dockerfile.ubuntu26.04      # [r] Dockerfile for Ubuntu 26.04 LTS
             |---Dockerfile.rhel10           # [r] Dockerfile for RHEL 10 (AlmaLinux 10 base)
@@ -60,15 +62,16 @@ Files marked with [x] are not often interesting to users while files marked with
             |---entrypoint.rhel10.sh        # [x] entrypoint wrapper for rhel10
             |---Makefile                    # [r] targets to create and run docker containers
             |---requirements.txt            # [r] python requirements for docker image
-        |---ci
-           |---common
-              |---run-ci.sh                 # [r] wrapper script to run ci script on GitLab
-              |---functions.sh              # [x] helper functions for bash scripts
-           |---run-local.sh            # [w] wrapper script to run ci script locally
-           |---functions.sh            # [w] helper functions for this repo
-           |---smoke-verilator.sh      # [w] test that verilator is installed correctly
-           |---smoke-yosys.sh          # [w] test that yosys is installed correctly
 
+
+## Testing
+
+Smoke tests are make targets, and CI runs the same targets:
+
+    make smoke;           # runs every smoke test
+    make smoke.verilator; # checks one tool
+
+To reproduce CI exactly, run `make smoke` inside a platform image (see Docker Containerization below), or run the whole GitHub Actions workflow locally with [act](https://github.com/nektos/act).
 
 ## Important Flags
 
@@ -113,10 +116,10 @@ Issue categories we appreciate:
 We will gratefully accept PRs for:
   - Tool version bumps
   - New OS support through Dockerfiles (along with necessary Makefile changes)
-  - GitLab CI enhancements
+  - CI enhancements
 
-## GitLab CI Packaging
+## CI Packaging
 
-We provide packaged releases of these tools on [GitLab](https://gitlab.com/bespoke-silicon-group/black-parrot-tools/-/packages).
+Each CI run on GitHub Actions uploads the built tools as a `tools-<platform>` workflow artifact (`tools-ubuntu26.04` and `tools-rhel10`).
 These releases are highly experimental and there is no guarantee they will work on your machine, especially if there are OS differences.
 
