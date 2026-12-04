@@ -1,0 +1,23 @@
+## Smoke tests: check that each installed tool runs.
+## The same targets run locally and in CI (.github/workflows/ci.yml).
+
+SMOKE_TOOLS := verilator surelog yosys axe
+
+.PHONY: smoke $(addprefix smoke.,$(SMOKE_TOOLS))
+
+smoke: ## runs all smoke tests
+smoke: $(addprefix smoke.,$(SMOKE_TOOLS))
+
+smoke.verilator: ## checks that verilator runs
+	$(BP_BIN_DIR)/verilator --version
+
+smoke.surelog: ## checks that surelog and uhdm-dump run
+	$(BP_BIN_DIR)/surelog --version
+	$(BP_BIN_DIR)/uhdm-dump --version
+
+smoke.yosys: ## checks that yosys runs with its built-in slang frontend
+	$(BP_BIN_DIR)/yosys --version
+	$(BP_BIN_DIR)/yosys -q -p 'help read_slang' > /dev/null
+
+smoke.axe: ## checks that axe is installed
+	test -x $(BP_BIN_DIR)/axe

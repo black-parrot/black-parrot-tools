@@ -3,6 +3,7 @@ include $(TOP)/Makefile.common
 include $(TOP)/Makefile.env
 
 include $(BP_MK_DIR)/Makefile.tools
+include $(BP_MK_DIR)/Makefile.smoke
 
 tools_lite: ## minimal set of simulation tools
 tools_lite:
