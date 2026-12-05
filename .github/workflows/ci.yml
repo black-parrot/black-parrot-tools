@@ -1,0 +1,242 @@
+name: CI
+
+# Ported from .gitlab-ci.yml / .gitlab-ci.local.yml:
+#   build-image -> build-tools (build + smoke test) -> package -> canary
+# Every stage runs once per platform in docker/ (Dockerfile.<platform>).
+#
+# Jobs run on the Ubuntu host and use `make -C docker run`, the same target
+# maintainers use locally, for the steps that must happen inside the platform
+# image: the workspace is mounted at its own path and the container runs as the
+# runner's uid/gid.
+
+on:
+  push:
+    branches: [master, main, 'ci_*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      rebuild_image:
+        description: Rebuild the CI images without the layer cache
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_REPO: ghcr.io/${{ github.repository }}
+  # Fork PRs can't push to this repo's registry, so they reuse the image
+  # published from the default branch (IMAGE_REPO:<platform>).
+  CAN_PUSH: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+
+jobs:
+  # Lints the workflow files (with shellcheck on their run: scripts)
+  lint-workflows:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7
+
+  build-image:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu26.04, rhel10]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick image tag
+        id: ref
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/${{ github.event.repository.default_branch }}" ]; then
+            echo "latest=${IMAGE_REPO}:${{ matrix.platform }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: docker/setup-buildx-action@v3
+        if: env.CAN_PUSH == 'true'
+
+      - uses: docker/login-action@v3
+        if: env.CAN_PUSH == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        if: env.CAN_PUSH == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: docker
+          file: docker/Dockerfile.${{ matrix.platform }}
+          push: true
+          no-cache: ${{ inputs.rebuild_image == true }}
+          tags: |
+            ${{ env.IMAGE_REPO }}:${{ matrix.platform }}-${{ github.sha }}
+            ${{ steps.ref.outputs.latest }}
+          cache-from: type=registry,ref=${{ env.IMAGE_REPO }}:buildcache-${{ matrix.platform }}
+          cache-to: type=registry,ref=${{ env.IMAGE_REPO }}:buildcache-${{ matrix.platform }},mode=max
+
+  build-tools:
+    needs: build-image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu26.04, rhel10]
+        tool: [verilator, surelog, yosys, axe, bsg_sv2v, bsg_fakeram]
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}:${{ matrix.platform }}${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('-{0}', github.sha) || '' }}
+      TOOL: ${{ matrix.tool }}
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and smoke test ${{ matrix.tool }}
+        run: |
+          make -C docker run PLATFORM="$PLATFORM" IMAGE="$IMAGE" \
+            CMD="make build.$TOOL smoke.$TOOL"
+
+      - name: Pack installation
+        run: tar -C install -czf install-${{ matrix.tool }}.tar.gz .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: install-${{ matrix.platform }}-${{ matrix.tool }}
+          path: install-${{ matrix.tool }}.tar.gz
+          retention-days: 7
+
+  # Replaces the GitLab scatter/gather jobs (package registry upload and
+  # download): merges the per-tool installs into one artifact per platform.
+  package:
+    needs: build-tools
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu26.04, rhel10]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: install-${{ matrix.platform }}-*
+          merge-multiple: true
+
+      - name: Merge installations
+        run: |
+          mkdir install
+          for t in install-*.tar.gz; do tar -C install -xzf "$t"; done
+          tar -C install -czf tools-${{ matrix.platform }}.tar.gz .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tools-${{ matrix.platform }}
+          path: tools-${{ matrix.platform }}.tar.gz
+          retention-days: 30
+
+  # Builds BlackParrot with the packaged tools and runs its demo program
+  canary:
+    needs: package
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu26.04, rhel10]
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}:${{ matrix.platform }}${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('-{0}', github.sha) || '' }}
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tools-${{ matrix.platform }}
+
+      - name: Unpack tools
+        run: mkdir install && tar -C install -xzf "tools-${PLATFORM}.tar.gz"
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build BlackParrot and run its demo
+        run: |
+          make -C docker run PLATFORM="$PLATFORM" IMAGE="$IMAGE" CMD="make canary"
+
+  # The one check branch protection requires: passes only if every job above
+  # passed, so the required check doesn't change when the matrices do
+  ci-ok:
+    if: always()
+    needs: [lint-workflows, build-image, build-tools, package, canary]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check job results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done
+
+  # On master, publishes the tested packages as a GitHub release. The newest is
+  # always at releases/latest/download/tools-<platform>.tar.gz
+  release:
+    needs: ci-ok
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tools-*
+          merge-multiple: true
+
+      - name: Publish release
+        run: |
+          git submodule update --init --filter=blob:none
+          tag="$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
+          {
+            echo "Tools built and tested by [CI]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) at $GITHUB_SHA."
+            echo
+            echo '```'
+            make -s versions
+            echo '```'
+          } > notes.md
+          gh release create "$tag" tools-*.tar.gz --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md
+
+      # Keeps the newest RELEASES_KEPT releases this job made (tags like
+      # 2026.12.05-abc1234); releases made by hand are never touched
+      - name: Delete old releases
+        env:
+          RELEASES_KEPT: 10
+        run: |
+          gh release list --limit 1000 --json tagName,createdAt -q \
+            '[.[] | select(.tagName | test("^[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}-[0-9a-f]{7}$"))]
+             | sort_by(.createdAt) | reverse | .['"$RELEASES_KEPT"':][].tagName' |
+          while read -r tag; do
+            echo "Deleting $tag"
+            gh release delete "$tag" --yes --cleanup-tag
+          done

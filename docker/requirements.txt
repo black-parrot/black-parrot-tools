@@ -1,4 +1,9 @@
-orderedmultidict
-wheel
-setuptools>=58
-markupsafe
+# Exact pins, kept current by Dependabot (.github/dependabot.yml) so each
+# update arrives as a PR that rebuilds and tests the images.
+jinja2==3.1.6
+markupsafe==3.0.4
+orderedmultidict==1.0.2
+packaging==26.4
+setuptools==84.2.1
+six==1.17.0
+wheel==0.48.0

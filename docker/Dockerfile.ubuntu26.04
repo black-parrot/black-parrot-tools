@@ -1,0 +1,33 @@
+# Based on Ubuntu 26.04 LTS
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+
+# Info about the image
+LABEL maintainer="Dan Petrisko <petrisko@cs.washington.edu>"
+
+# Ubuntu tools
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update -y && apt-get install -y --no-install-recommends \
+        tzdata uuid-dev default-jre-headless \
+        build-essential bash autoconf automake autotools-dev libtool curl gawk wget \
+        git ca-certificates \
+        python3 python3-dev python3-pip python3-venv \
+        help2man perl make libfl2 libfl-dev zlib1g zlib1g-dev flex bison \
+        ccache mold libgoogle-perftools-dev numactl \
+        cmake ninja-build rsync \
+        device-tree-compiler \
+        pkg-config tcl tcl-dev libreadline-dev libffi-dev \
+        gperf \
+        iverilog \
+        && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Python packages in a venv that any user can run
+ENV VIRTUAL_ENV=/opt/venv
+ENV PATH=$VIRTUAL_ENV/bin:$PATH
+COPY requirements.txt /opt/venv/
+RUN python3 -m venv $VIRTUAL_ENV && pip install --no-cache-dir -r /opt/venv/requirements.txt
+
+# No user is baked in: run with your own uid/gid (docker run --user, or podman
+# --userns=keep-id) and mount the repo at its own path; see docker/Makefile.
+# HOME must be writable for whatever uid runs the container.
+ENV HOME=/tmp
+CMD ["/bin/bash"]

@@ -1,0 +1,78 @@
+name: macOS
+
+# Native macOS (Apple Silicon) builds of each tool with Homebrew dependencies,
+# plus the same smoke tests Linux CI runs. Best effort: this workflow is not
+# part of ci-ok, so a macOS failure shows on the PR but doesn't block merging.
+# macOS runners need no license; macOS can't run in Docker, so this is the one
+# job that runs on the runner itself.
+
+on:
+  push:
+    branches: [master, main, 'ci_*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [verilator, surelog, yosys, axe, bsg_sv2v, bsg_fakeram]
+    env:
+      TOOL: ${{ matrix.tool }}
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # GNU make (Apple's is 3.81), GNU sed (bsg_fakeram's Cacti patch script
+      # uses `sed -i` GNU-style), and keg-only bison/flex/readline/libffi that
+      # need to be put on the search paths by hand
+      - name: Install dependencies
+        run: |
+          brew install make autoconf automake bison flex help2man ccache cmake ninja \
+            pkg-config readline libffi tcl-tk icarus-verilog gnu-sed
+          {
+            echo "$(brew --prefix make)/libexec/gnubin"
+            echo "$(brew --prefix gnu-sed)/libexec/gnubin"
+            echo "$(brew --prefix bison)/bin"
+            echo "$(brew --prefix flex)/bin"
+          } >> "$GITHUB_PATH"
+          {
+            echo "CPATH=$(brew --prefix flex)/include"
+            echo "CMAKE_PREFIX_PATH=$(brew --prefix readline):$(brew --prefix libffi):$(brew --prefix tcl-tk):$(brew --prefix flex)"
+          } >> "$GITHUB_ENV"
+
+      # Cacti (built by bsg_fakeram) calls g++ with GCC-only flags (-gstabs+),
+      # and macOS's g++ is clang: point g++ at Homebrew GCC for this tool
+      - name: Use GCC as g++
+        if: matrix.tool == 'bsg_fakeram'
+        run: |
+          brew install gcc
+          mkdir -p "$RUNNER_TEMP/gcc-shim"
+          gxx=$(find "$(brew --prefix gcc)/bin" -name 'g++-[0-9]*' | sort -V | tail -n1)
+          ln -sf "$gxx" "$RUNNER_TEMP/gcc-shim/g++"
+          echo "$RUNNER_TEMP/gcc-shim" >> "$GITHUB_PATH"
+
+      - name: Python venv
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -r docker/requirements.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Build and smoke test ${{ matrix.tool }}
+        run: make "build.$TOOL" "smoke.$TOOL"

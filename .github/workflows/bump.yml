@@ -1,0 +1,96 @@
+name: Bump tools
+
+# Weekly, moves each tool's submodule to its newest upstream release (or the
+# upstream head for tools that don't tag releases) with `make bump.<tool>`, and
+# opens or updates one PR per tool on branch bump/<tool>. CI on that PR builds
+# and smoke tests the tool and runs the BlackParrot canary.
+#
+# Pushes made with GITHUB_TOKEN don't trigger workflows, so this dispatches CI
+# on the bump branch itself; its checks attach to the PR's head commit.
+#
+# On PRs that touch this workflow or the Makefile it runs as a dry run: it
+# reports what each tool would move to, without pushing or opening PRs.
+#
+# Set the repository variable BUMP_AUTOMERGE=true to enable auto-merge on bump
+# PRs. Only do that once master requires the ci-ok check, or the PRs merge
+# without waiting for them.
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'  # Mondays 06:17 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/bump.yml
+      - Makefile
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [verilator, surelog, yosys, axe, bsg_sv2v, bsg_fakeram]
+    env:
+      TOOL: ${{ matrix.tool }}
+      BRANCH: bump/${{ matrix.tool }}
+      BASE: ${{ github.event.repository.default_branch }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bump ${{ matrix.tool }}
+        id: bump
+        run: |
+          make -s "bump.$TOOL" | tee bump.log
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "summary=$(tail -n1 bump.log)" >> "$GITHUB_OUTPUT"
+          fi
+          tail -n1 bump.log >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update the PR
+        if: steps.bump.outputs.changed == 'true' && github.event_name != 'pull_request'
+        env:
+          SUMMARY: ${{ steps.bump.outputs.summary }}
+          AUTOMERGE: ${{ vars.BUMP_AUTOMERGE }}
+        run: |
+          dir=$(git diff --cached --name-only)
+          new=$(git ls-files -s "$dir" | cut -d' ' -f2)
+
+          # Leave an open PR alone if it already points at this commit
+          if git fetch -q origin "$BRANCH" 2>/dev/null &&
+             [ "$(git rev-parse "FETCH_HEAD:$dir")" = "$new" ]; then
+            echo "$BRANCH already at $new"
+            exit 0
+          fi
+
+          title="Bump ${SUMMARY/: / }"  # e.g. Bump yosys v0.70 -> v0.71
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898569+github-actions[bot]@users.noreply.github.com'
+          git checkout -q -B "$BRANCH"
+          git commit -q -m "$title"
+          git push -q -f origin "$BRANCH"
+
+          body="Automated by the [Bump tools workflow]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) (\`make bump.$TOOL\`).
+
+          If CI fails because a patch in patches/$dir no longer applies, follow the Patches section of the README and push the regenerated patch to this branch."
+          pr=$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$title"
+          else
+            gh pr create --base "$BASE" --head "$BRANCH" --title "$title" --body "$body"
+          fi
+
+          gh workflow run ci.yml --ref "$BRANCH"
+
+          if [ "$AUTOMERGE" = true ]; then
+            gh pr merge "$BRANCH" --auto --squash
+          fi
