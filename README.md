@@ -47,6 +47,7 @@ Submodules are omitted; explore them by following their hyperlinks.
             |---workflows
                 |---ci.yml                  # GitHub Actions pipeline: images, tool builds, smoke tests, canary
                 |---bump.yml                # weekly tool bump PRs
+            |---dependabot.yml              # weekly Actions and base image updates
         |---Makefile                        # all build, smoke test and maintenance targets
         |---patches                         # local changes to tools, as git format-patch files
         |---test                            # small inputs for the smoke tests
@@ -81,7 +82,7 @@ It never moves a submodule backwards, so a pin past the latest release (for exam
 
 Every Monday the Bump tools workflow (.github/workflows/bump.yml) runs `make bump.<tool>` for each tool and opens or updates one PR per tool on branch `bump/<tool>`.
 CI on that PR builds and smoke tests the tool and runs the BlackParrot canary.
-To enable auto-merge for those PRs, first require the CI checks on master, then set the repository variable `BUMP_AUTOMERGE=true`.
+To enable auto-merge for those PRs, first require the `ci-ok` check on master (it passes only when every CI job passed), then set the repository variable `BUMP_AUTOMERGE=true`.
 
 ## Important Flags
 
@@ -131,6 +132,15 @@ We will gratefully accept PRs for:
 
 ## CI Packaging
 
-Each CI run on GitHub Actions uploads the built tools as a `tools-<platform>` workflow artifact (`tools-ubuntu26.04` and `tools-rhel10`).
-These releases are highly experimental and there is no guarantee they will work on your machine, especially if there are OS differences.
+Every merge to master that passes CI is published as a [GitHub release](https://github.com/black-parrot/black-parrot-tools/releases) named `<date>-<commit>`, with one tarball per platform and the tool versions in its notes.
+The newest is always at a stable URL:
 
+    curl -LO https://github.com/black-parrot/black-parrot-tools/releases/latest/download/tools-ubuntu26.04.tar.gz
+
+The tarballs unpack into an install directory (`bin/`, `share/`, ...).
+Some tools, such as Verilator, embed their install path, so use them from the path CI built them at or rebuild locally.
+These releases are experimental and there is no guarantee they will work on your machine, especially across OS differences.
+Each CI run also uploads the same tarballs as `tools-<platform>` workflow artifacts.
+
+`make versions` prints what each tool is pinned to.
+Dependabot keeps the Actions versions and the base image digests current; tool versions are bumped by the Bump tools workflow (see Updating Tools).

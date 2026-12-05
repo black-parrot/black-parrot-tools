@@ -12,7 +12,7 @@ name: Bump tools
 # reports what each tool would move to, without pushing or opening PRs.
 #
 # Set the repository variable BUMP_AUTOMERGE=true to enable auto-merge on bump
-# PRs. Only do that once master requires the CI checks, or the PRs merge
+# PRs. Only do that once master requires the ci-ok check, or the PRs merge
 # without waiting for them.
 
 on:

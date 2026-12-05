@@ -181,3 +181,48 @@ jobs:
       - name: Build BlackParrot and run its demo
         run: |
           make -C docker run PLATFORM="$PLATFORM" IMAGE="$IMAGE" CMD="make canary"
+
+  # The one check branch protection requires: passes only if every job above
+  # passed, so the required check doesn't change when the matrices do
+  ci-ok:
+    if: always()
+    needs: [lint-workflows, build-image, build-tools, package, canary]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check job results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done
+
+  # On master, publishes the tested packages as a GitHub release. The newest is
+  # always at releases/latest/download/tools-<platform>.tar.gz
+  release:
+    needs: ci-ok
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tools-*
+          merge-multiple: true
+
+      - name: Publish release
+        run: |
+          git submodule update --init --filter=blob:none
+          tag="$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
+          {
+            echo "Tools built and tested by [CI]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) at $GITHUB_SHA."
+            echo
+            echo '```'
+            make -s versions
+            echo '```'
+          } > notes.md
+          gh release create "$tag" tools-*.tar.gz --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md

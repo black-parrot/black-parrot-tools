@@ -60,7 +60,7 @@ stamp   = $(BP_STAMP_DIR)/$(1).build.$(call key,$(1))
 ## Top-level targets
 ##########################################################
 
-.PHONY: help tools_lite tools tools_bsg checkout clean
+.PHONY: help tools_lite tools tools_bsg checkout versions clean
 
 help: ## lists targets
 	@grep -hE '^[^#[:space:]].*:.*## ' $(MAKEFILE_LIST) \
@@ -81,6 +81,10 @@ tools_bsg: tools build.bsg_sv2v build.bsg_fakeram
 
 checkout: ## checks out every tool submodule
 checkout: $(addprefix checkout.,$(TOOLS))
+
+versions: ## prints the version (tag or commit) each tool is pinned to
+	@$(foreach t,$(TOOLS),printf '%-12s %s\n' $(t) \
+		"$$(git -C $(TOP)/$(dir.$(t)) describe --tags --always $(call sha,$(t)) 2>/dev/null || echo $(call sha,$(t)))";)
 
 clean: ## removes the work and install directories
 	rm -rf $(BP_WORK_DIR) $(BP_INSTALL_DIR)
