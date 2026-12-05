@@ -2,3 +2,4 @@ orderedmultidict
 wheel
 setuptools>=58
 markupsafe
+jinja2

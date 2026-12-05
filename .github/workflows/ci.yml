@@ -1,7 +1,7 @@
 name: CI
 
 # Ported from .gitlab-ci.yml / .gitlab-ci.local.yml:
-#   build-image -> build-tools -> package -> smoke-tools
+#   build-image -> build-tools (build + smoke test) -> package -> canary
 # Every stage runs once per platform in docker/ (Dockerfile.<platform>).
 #
 # Jobs run on the Ubuntu host and use `docker run` for the steps that must
@@ -109,7 +109,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build ${{ matrix.tool }}
+      - name: Build and smoke test ${{ matrix.tool }}
         run: |
           docker run --rm \
             -v "$GITHUB_WORKSPACE:$CTR_DIR" -w "$CTR_DIR" \
@@ -118,7 +118,7 @@ jobs:
             -e TOOL -e JOBS="$(nproc)" \
             "$IMAGE" bash -c '
               git config --global --add safe.directory "*"
-              make build.$TOOL
+              make build.$TOOL smoke.$TOOL
             '
 
       - name: Pack installation
@@ -157,17 +157,16 @@ jobs:
           path: tools-${{ matrix.platform }}.tar.gz
           retention-days: 30
 
-  smoke-tools:
+  # Builds BlackParrot with the packaged tools and runs its demo program
+  canary:
     needs: package
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         platform: [ubuntu26.04, rhel10]
-        tool: [verilator, surelog, yosys, axe]
     env:
       IMAGE: ghcr.io/${{ github.repository }}:${{ matrix.platform }}${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('-{0}', github.sha) || '' }}
-      TOOL: ${{ matrix.tool }}
       PLATFORM: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -185,13 +184,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Smoke test ${{ matrix.tool }}
+      - name: Build BlackParrot and run its demo
         run: |
           docker run --rm \
             -v "$GITHUB_WORKSPACE:$CTR_DIR" -w "$CTR_DIR" \
             -e BP_INSTALL_DIR="$CTR_DIR/install" \
-            -e TOOL \
+            -e BP_WORK_DIR="$CTR_DIR/work" \
             "$IMAGE" bash -c '
               git config --global --add safe.directory "*"
-              make smoke.$TOOL
+              make canary
             '

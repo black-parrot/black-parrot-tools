@@ -45,9 +45,10 @@ Submodules are omitted; explore them by following their hyperlinks.
     +---black-parrot-tools
         |---.github
             |---workflows
-                |---ci.yml                  # GitHub Actions pipeline: images, tool builds, smoke tests
+                |---ci.yml                  # GitHub Actions pipeline: images, tool builds, smoke tests, canary
         |---Makefile                        # all build, smoke test and maintenance targets
         |---patches                         # local changes to tools, as git format-patch files
+        |---test                            # small inputs for the smoke tests
         |---docker
             |---Dockerfile.ubuntu26.04      # Dockerfile for Ubuntu 26.04 LTS
             |---Dockerfile.rhel10           # Dockerfile for RHEL 10 (AlmaLinux 10 base)
@@ -58,12 +59,19 @@ Submodules are omitted; explore them by following their hyperlinks.
 
 ## Testing
 
-Smoke tests are make targets, and CI runs the same targets:
+Tests are make targets, and CI runs the same targets:
 
     make smoke;           # runs every smoke test
-    make smoke.verilator; # checks one tool
+    make smoke.verilator; # runs one tool on the inputs in test/
+    make canary;          # builds BlackParrot with the installed tools and runs its demo program
 
-To reproduce CI exactly, run `make smoke` inside a platform image (see Docker Containerization below), or run the whole GitHub Actions workflow locally with [act](https://github.com/nektos/act).
+Each smoke test does real work on a small input in test/: Verilator builds and runs a self-checking bench, yosys synthesizes it through `read_slang`, Surelog elaborates it to UHDM, axe checks a memory trace against two models, bsg_sv2v runs its Python stage on a GTECH netlist (the DC step needs a license), and bsg_fakeram generates an SRAM.
+CI runs each tool's smoke test right after building it.
+
+The canary clones BlackParrot (`BP_REF`, default `master`; `BP_URL` picks the repo), builds its libraries and a Verilator model of `e_bp_default_cfg`, and runs the demo program.
+CI runs it against the packaged tools, so a tool bump that breaks BlackParrot fails CI.
+
+To reproduce CI exactly, run these targets inside a platform image (see Docker Containerization below), or run the whole GitHub Actions workflow locally with [act](https://github.com/nektos/act).
 
 ## Important Flags
 
@@ -73,6 +81,7 @@ However, you may find these useful to override.
     BP_WORK_DIR     ?= ./work      ; # intermediate build directory
     BP_INSTALL_DIR  ?= ./install   ; # installation directory (<superproject>/install when this repo is a submodule)
     JOBS            ?= $(nproc)    ; # parallel jobs for each tool build
+    BP_REF          ?= master      ; # BlackParrot branch or tag for the canary
 
 ## Docker Containerization
 
