@@ -57,6 +57,17 @@ jobs:
             echo "CMAKE_PREFIX_PATH=$(brew --prefix readline):$(brew --prefix libffi):$(brew --prefix tcl-tk):$(brew --prefix flex)"
           } >> "$GITHUB_ENV"
 
+      # Cacti (built by bsg_fakeram) calls g++ with GCC-only flags (-gstabs+),
+      # and macOS's g++ is clang: point g++ at Homebrew GCC for this tool
+      - name: Use GCC as g++
+        if: matrix.tool == 'bsg_fakeram'
+        run: |
+          brew install gcc
+          mkdir -p "$RUNNER_TEMP/gcc-shim"
+          gxx=$(find "$(brew --prefix gcc)/bin" -name 'g++-[0-9]*' | sort -V | tail -n1)
+          ln -sf "$gxx" "$RUNNER_TEMP/gcc-shim/g++"
+          echo "$RUNNER_TEMP/gcc-shim" >> "$GITHUB_PATH"
+
       - name: Python venv
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
