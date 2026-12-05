@@ -42,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: actionlint
-        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7
 
   build-image:
     runs-on: ubuntu-24.04
@@ -184,7 +184,7 @@ jobs:
           name: tools-${{ matrix.platform }}
 
       - name: Unpack tools
-        run: mkdir install && tar -C install -xzf tools-${PLATFORM}.tar.gz
+        run: mkdir install && tar -C install -xzf "tools-${PLATFORM}.tar.gz"
 
       - uses: docker/login-action@v3
         with:

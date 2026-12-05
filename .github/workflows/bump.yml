@@ -47,7 +47,7 @@ jobs:
       - name: Bump ${{ matrix.tool }}
         id: bump
         run: |
-          make -s bump.$TOOL | tee bump.log
+          make -s "bump.$TOOL" | tee bump.log
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
