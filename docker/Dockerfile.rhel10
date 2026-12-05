@@ -20,7 +20,7 @@ RUN dnf install -y --setopt=install_weak_deps=False \
         perl-doc perl-ExtUtils-MakeMaker pkgconf-pkg-config procps-ng \
         python3 python3-devel python3-pip readline-devel rsync sed shadow-utils \
         tar tcl tcl-devel unzip vim-enhanced wget which xz zlib-devel \
-        ccache gperftools-devel \
+        ccache gperftools-devel iverilog \
     && dnf clean all && rm -rf /var/cache/dnf
 
 # Accept arguments for user and group
