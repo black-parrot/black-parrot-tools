@@ -115,7 +115,7 @@ When this repo is a submodule, the meta-repo is mounted, since installs go there
 ## macOS
 
 The tools also build natively on macOS (Apple Silicon) with Homebrew; .github/workflows/macos.yml is the reference for the dependencies and paths.
-In short: `brew install make autoconf automake bison flex help2man ccache cmake ninja pkg-config readline libffi tcl-tk icarus-verilog`, a JDK for Surelog, then use `gmake` (Apple's make is too old) with Homebrew's bison and flex first on `PATH`.
+In short: `brew install make autoconf automake bison flex help2man ccache cmake ninja pkg-config readline libffi tcl-tk icarus-verilog gnu-sed`, a JDK for Surelog, then use `gmake` (Apple's make is too old) with Homebrew's GNU sed, bison and flex first on `PATH`.
 macOS support is best effort: the macOS workflow runs on every PR but isn't a required check.
 The Linux images also run on macOS through Docker Desktop (`make -C docker shell`), emulated on Apple Silicon.
 
