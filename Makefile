@@ -23,10 +23,15 @@ BP_STAMP_DIR := $(BP_INSTALL_DIR)/touchfiles
 BP_PATCH_DIR := $(BP_DIR)/patches
 
 PYTHON ?= $(if $(shell command -v python3),python3,python)
-JOBS   ?= $(shell nproc 2>/dev/null || echo 4)
+JOBS   ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
+SHA1   := $(if $(shell command -v sha1sum),sha1sum,shasum)
 
-# Linker flags for release builds
+# Linker flags for release builds (Apple's linker has its own spelling)
+ifeq ($(shell uname -s),Darwin)
+LINK_STRIP ?= -Wl,-dead_strip
+else
 LINK_STRIP ?= -s -Wl,--gc-sections
+endif
 
 TOOLS := verilator surelog yosys axe bsg_sv2v bsg_fakeram
 
@@ -53,7 +58,7 @@ RELEASE_TAG := ^v[0-9]+(\.[0-9]+)+$$
 # build stamp key: <submodule sha in the index>[-<patch hash>]
 sha     = $(shell git -C $(TOP) ls-files -s $(dir.$(1)) | cut -d' ' -f2)
 patches = $(sort $(wildcard $(BP_PATCH_DIR)/$(dir.$(1))/*.patch))
-key     = $(call sha,$(1))$(if $(call patches,$(1)),-$(shell cat $(call patches,$(1)) | sha1sum | cut -c1-12))
+key     = $(call sha,$(1))$(if $(call patches,$(1)),-$(shell cat $(call patches,$(1)) | $(SHA1) | cut -c1-12))
 stamp   = $(BP_STAMP_DIR)/$(1).build.$(call key,$(1))
 
 ##########################################################
@@ -203,7 +208,7 @@ _build.bsg_sv2v:
 	git -C $(BP_WORK_DIR)/bsg_sv2v/Pyverilog apply $(call src,bsg_sv2v)/patches/pyverilog_add_wirelist_reglist.patch
 	git -C $(BP_WORK_DIR)/bsg_sv2v/Pyverilog apply $(call src,bsg_sv2v)/patches/pyverilog_sensitivity_comp.patch
 	cd $(BP_WORK_DIR)/bsg_sv2v/Pyverilog && $(PYTHON) setup.py install --install-lib=$(scripts)/py
-	ln -sfr $(scripts)/bsg_sv2v_run.sh $(BP_BIN_DIR)/bsg_sv2v_run.sh
+	ln -sf ../lib/bsg_sv2v/scripts/bsg_sv2v_run.sh $(BP_BIN_DIR)/bsg_sv2v_run.sh
 
 strip: ## strips installed ELF binaries
 	find $(BP_INSTALL_DIR) -type f -exec sh -c 'for f; do \

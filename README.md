@@ -48,6 +48,7 @@ Submodules are omitted; explore them by following their hyperlinks.
                 |---ci.yml                  # GitHub Actions pipeline: images, tool builds, smoke tests, canary
                 |---bump.yml                # weekly tool bump PRs
             |---dependabot.yml              # weekly Actions and base image updates
+                |---macos.yml               # best-effort native macOS builds
         |---Makefile                        # all build, smoke test and maintenance targets
         |---patches                         # local changes to tools, as git format-patch files
         |---test                            # small inputs for the smoke tests
@@ -110,6 +111,13 @@ The repo is mounted at its own path and the container runs as you (`--user $(id 
 
 `DOCKER=podman` uses podman, and `DOCKER_ARGS` passes extra `docker run` arguments (for example, `DOCKER_ARGS="-v /gro/cad:/cad"`).
 When this repo is a submodule, the meta-repo is mounted, since installs go there.
+
+## macOS
+
+The tools also build natively on macOS (Apple Silicon) with Homebrew; .github/workflows/macos.yml is the reference for the dependencies and paths.
+In short: `brew install make autoconf automake bison flex help2man ccache cmake ninja pkg-config readline libffi tcl-tk icarus-verilog`, a JDK for Surelog, then use `gmake` (Apple's make is too old) with Homebrew's bison and flex first on `PATH`.
+macOS support is best effort: the macOS workflow runs on every PR but isn't a required check.
+The Linux images also run on macOS through Docker Desktop (`make -C docker shell`), emulated on Apple Silicon.
 
 ## Issues
 
