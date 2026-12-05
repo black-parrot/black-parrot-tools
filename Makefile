@@ -206,9 +206,9 @@ _smoke.surelog:
 	grep -q smoke_counter $(SMOKE_DIR)/surelog/dump.txt
 
 # Synthesize through the built-in slang frontend and check for the flops
+yosys_smoke := read_slang $(TEST_DIR)/smoke.sv --top smoke_top; synth -top smoke_top; select -assert-min 8 t:$$_*DFF*
 _smoke.yosys:
-	$(BP_BIN_DIR)/yosys -q -p 'read_slang $(TEST_DIR)/smoke.sv --top smoke_top; \
-		synth -top smoke_top; select -assert-min 8 t:$$_*DFF*'
+	$(BP_BIN_DIR)/yosys -q -p '$(yosys_smoke)'
 
 # The trace is forbidden under SC and allowed under TSO
 _smoke.axe:
