@@ -47,8 +47,9 @@ Submodules are omitted; explore them by following their hyperlinks.
             |---workflows
                 |---ci.yml                  # GitHub Actions pipeline: images, tool builds, smoke tests, canary
                 |---bump.yml                # weekly tool bump PRs
-            |---dependabot.yml              # weekly Actions and base image updates
                 |---macos.yml               # best-effort native macOS builds
+                |---alert.yml               # opens/closes issues for failures on master and bump PRs
+            |---dependabot.yml              # weekly Actions, base image and Python updates
         |---Makefile                        # all build, smoke test and maintenance targets
         |---patches                         # local changes to tools, as git format-patch files
         |---test                            # small inputs for the smoke tests
@@ -56,7 +57,7 @@ Submodules are omitted; explore them by following their hyperlinks.
             |---Dockerfile.ubuntu26.04      # Dockerfile for Ubuntu 26.04 LTS
             |---Dockerfile.rhel10           # Dockerfile for RHEL 10 (AlmaLinux 10 base)
             |---Makefile                    # runs the images with this repo mounted, as you
-            |---requirements.txt            # python requirements for docker images
+            |---requirements.txt            # pinned python requirements for docker images
 
 
 ## Testing
@@ -84,6 +85,10 @@ It never moves a submodule backwards, so a pin past the latest release (for exam
 Every Monday the Bump tools workflow (.github/workflows/bump.yml) runs `make bump.<tool>` for each tool and opens or updates one PR per tool on branch `bump/<tool>`.
 CI on that PR builds and smoke tests the tool and runs the BlackParrot canary.
 To enable auto-merge for those PRs, first require the `ci-ok` check on master (it passes only when every CI job passed), then set the repository variable `BUMP_AUTOMERGE=true`.
+
+Failures nobody would otherwise see become issues labeled `ci-alert` (.github/workflows/alert.yml): CI, macOS or the bump workflow failing on master, and CI failing on a `bump/<tool>` branch.
+Each issue gets a comment on every further failure and closes itself when the next run passes, so the open `ci-alert` issues are the list of things that need a person.
+Dependabot keeps the GitHub Actions versions, the base image digests and the pinned Python packages in docker/requirements.txt current with weekly PRs.
 
 ## Important Flags
 
@@ -141,6 +146,7 @@ We will gratefully accept PRs for:
 ## CI Packaging
 
 Every merge to master that passes CI is published as a [GitHub release](https://github.com/black-parrot/black-parrot-tools/releases) named `<date>-<commit>`, with one tarball per platform and the tool versions in its notes.
+The newest 10 of these releases are kept.
 The newest is always at a stable URL:
 
     curl -LO https://github.com/black-parrot/black-parrot-tools/releases/latest/download/tools-ubuntu26.04.tar.gz

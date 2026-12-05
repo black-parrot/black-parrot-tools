@@ -226,3 +226,17 @@ jobs:
             echo '```'
           } > notes.md
           gh release create "$tag" tools-*.tar.gz --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md
+
+      # Keeps the newest RELEASES_KEPT releases this job made (tags like
+      # 2026.12.05-abc1234); releases made by hand are never touched
+      - name: Delete old releases
+        env:
+          RELEASES_KEPT: 10
+        run: |
+          gh release list --limit 1000 --json tagName,createdAt -q \
+            '[.[] | select(.tagName | test("^[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}-[0-9a-f]{7}$"))]
+             | sort_by(.createdAt) | reverse | .['"$RELEASES_KEPT"':][].tagName' |
+          while read -r tag; do
+            echo "Deleting $tag"
+            gh release delete "$tag" --yes --cleanup-tag
+          done

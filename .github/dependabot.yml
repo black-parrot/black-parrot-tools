@@ -24,3 +24,12 @@ updates:
     groups:
       base-images:
         patterns: ['*']
+
+  # Python packages installed in the images (and the macOS venv), one PR
+  - package-ecosystem: pip
+    directory: /docker
+    schedule:
+      interval: weekly
+    groups:
+      python:
+        patterns: ['*']
