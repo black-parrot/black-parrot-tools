@@ -1,6 +1,6 @@
 # RHEL 10 userspace via AlmaLinux 10, a binary-compatible rebuild.
 # (Red Hat's UBI 10 image lacks most -devel packages these builds need.)
-FROM almalinux:10
+FROM almalinux:10@sha256:ccf217024b3d5e268cc208d1edb384a1edee6359370cf6ea1ecbc42254e57375
 
 # Info about the image
 LABEL maintainer="Dan Petrisko <petrisko@cs.washington.edu>"
