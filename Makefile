@@ -38,6 +38,18 @@ dir.axe         := axe
 dir.bsg_sv2v    := bsg_sv2v
 dir.bsg_fakeram := bsg_fakeram
 
+# what bump.<tool> follows: the newest release tag, or the upstream default
+# branch for tools that don't tag releases
+follow.verilator   := tag
+follow.surelog     := tag
+follow.yosys       := tag
+follow.axe         := head
+follow.bsg_sv2v    := head
+follow.bsg_fakeram := head
+
+# release tags: v1.2 or v1.2.3 (no -rc, -dev, ...)
+RELEASE_TAG := ^v[0-9]+(\.[0-9]+)+$$
+
 # build stamp key: <submodule sha in the index>[-<patch hash>]
 sha     = $(shell git -C $(TOP) ls-files -s $(dir.$(1)) | cut -d' ' -f2)
 patches = $(sort $(wildcard $(BP_PATCH_DIR)/$(dir.$(1))/*.patch))
@@ -74,10 +86,10 @@ clean: ## removes the work and install directories
 	rm -rf $(BP_WORK_DIR) $(BP_INSTALL_DIR)
 
 ##########################################################
-## Per-tool targets: checkout.<tool>, build.<tool>, rebuild.<tool>, clean.<tool>
+## Per-tool targets: checkout.<tool>, build.<tool>, rebuild.<tool>, clean.<tool>, bump.<tool>
 ##########################################################
 
-.PHONY: $(foreach t,$(TOOLS),checkout.$(t) build.$(t) rebuild.$(t) clean.$(t)) strip
+.PHONY: $(foreach t,$(TOOLS),checkout.$(t) build.$(t) rebuild.$(t) clean.$(t) bump.$(t)) strip
 
 $(addprefix checkout.,$(TOOLS)): checkout.%: ## checks out a tool's submodule (recursively)
 	git -C $(TOP) submodule update --init --recursive $(dir.$*)
@@ -91,6 +103,29 @@ $(addprefix rebuild.,$(TOOLS)): rebuild.%: ## forces a rebuild of a tool
 
 $(addprefix clean.,$(TOOLS)): clean.%: ## removes a tool's work directory and build stamp
 	rm -rf $(BP_WORK_DIR)/$* $(BP_STAMP_DIR)/$*.build.*
+
+# Stages the new submodule commit; never moves a submodule backwards or onto a
+# release that doesn't contain the current commit
+$(addprefix bump.,$(TOOLS)): bump.%: ## moves a tool's submodule to its newest release (or upstream head)
+	@git -C $(TOP) submodule update --init $(dir.$*)
+	@cd $(TOP)/$(dir.$*) && cur=$$(git rev-parse HEAD) && \
+	if [ "$(follow.$*)" = tag ]; then \
+		new=$$(git ls-remote --tags --refs origin | sed 's|.*refs/tags/||' \
+			| grep -E '$(RELEASE_TAG)' | sort -V | tail -n1); \
+		[ -n "$$new" ] || { echo "$*: no release tags found"; exit 1; }; \
+		git fetch -q origin tag "$$new"; \
+	else \
+		new=FETCH_HEAD; \
+		git fetch -q origin HEAD; \
+	fi && \
+	if git merge-base --is-ancestor "$$new" "$$cur"; then \
+		echo "$*: up to date ($$(git describe --tags --always "$$cur"))"; \
+	elif ! git merge-base --is-ancestor "$$cur" "$$new"; then \
+		echo "$*: $$new does not contain the current commit; not moving"; \
+	else \
+		git checkout -q --detach "$$new" && git -C $(TOP) add $(dir.$*) && \
+		echo "$*: $$(git describe --tags --always "$$cur") -> $$(git describe --tags --always HEAD)"; \
+	fi
 
 $(BP_STAMP_DIR)/%:
 	$(eval tool := $(firstword $(subst .build., ,$*)))

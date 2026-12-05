@@ -46,6 +46,7 @@ Submodules are omitted; explore them by following their hyperlinks.
         |---.github
             |---workflows
                 |---ci.yml                  # GitHub Actions pipeline: images, tool builds, smoke tests, canary
+                |---bump.yml                # weekly tool bump PRs
         |---Makefile                        # all build, smoke test and maintenance targets
         |---patches                         # local changes to tools, as git format-patch files
         |---test                            # small inputs for the smoke tests
@@ -72,6 +73,16 @@ The canary clones BlackParrot (`BP_REF`, default `master`; `BP_URL` picks the re
 CI runs it against the packaged tools, so a tool bump that breaks BlackParrot fails CI.
 
 To reproduce CI exactly, run these targets inside a platform image (see Docker Containerization below), or run the whole GitHub Actions workflow locally with [act](https://github.com/nektos/act).
+
+## Updating Tools
+
+`make bump.<tool>` moves a tool's submodule to its newest upstream release (`vX.Y` or `vX.Y.Z` tags) and stages it.
+Tools that don't tag releases (axe, bsg_sv2v, bsg_fakeram) follow their upstream default branch.
+It never moves a submodule backwards, so a pin past the latest release (for example, an upstream fix) stays until a newer release contains it.
+
+Every Monday the Bump tools workflow (.github/workflows/bump.yml) runs `make bump.<tool>` for each tool and opens or updates one PR per tool on branch `bump/<tool>`.
+CI on that PR builds and smoke tests the tool and runs the BlackParrot canary.
+To enable auto-merge for those PRs, first require the CI checks on master, then set the repository variable `BUMP_AUTOMERGE=true`.
 
 ## Important Flags
 
