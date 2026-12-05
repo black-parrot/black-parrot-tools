@@ -53,8 +53,7 @@ Submodules are omitted; explore them by following their hyperlinks.
         |---docker
             |---Dockerfile.ubuntu26.04      # Dockerfile for Ubuntu 26.04 LTS
             |---Dockerfile.rhel10           # Dockerfile for RHEL 10 (AlmaLinux 10 base)
-            |---entrypoint.<platform>.sh    # entrypoint wrapper for each image
-            |---Makefile                    # targets to create and run docker containers
+            |---Makefile                    # runs the images with this repo mounted, as you
             |---requirements.txt            # python requirements for docker images
 
 
@@ -99,15 +98,17 @@ However, you may find these useful to override.
 We provide Dockerfiles in docker/ to (mostly) match our internal build environments.
 For performance, it is best to run natively if possible.
 However, these are considered "self-documenting" examples of how to build these environments from scratch.
-We also play clever tricks to allow users to mount the current repo in the image so that permissions are passed through.
+CI builds and tests inside these same images, and `make -C docker` runs them locally the same way.
+The repo is mounted at its own path and the container runs as you (`--user $(id -u):$(id -g)`, or `--userns=keep-id` with podman), so files it writes are yours and absolute paths match inside and outside the container.
 
+    make -C docker shell;                     # shell in the ubuntu26.04 image
+    make -C docker shell PLATFORM=rhel10;     # shell in the rhel10 image
+    make -C docker run CMD="make tools";      # runs one command, as CI does
+    make -C docker build;                     # builds the image from docker/Dockerfile.$PLATFORM
+    make -C docker pull;                      # pulls the image CI published from master
 
-    # Set the appropriate flags for your docker environment:
-    #   DOCKER_PLATFORM: OS for the base image (ubuntu26.04 or rhel10)
-    #   USE_LOCAL_CREDENTIALS: whether to create the docker volume with your local uid/gid
-    make -C docker docker-image; # creates a black-parrot-tools docker image
-    make -C docker docker-run;   # mounts black-parrot-tools as a docker container
-
+`DOCKER=podman` uses podman, and `DOCKER_ARGS` passes extra `docker run` arguments (for example, `DOCKER_ARGS="-v /gro/cad:/cad"`).
+When this repo is a submodule, the meta-repo is mounted, since installs go there.
 
 ## Issues
 

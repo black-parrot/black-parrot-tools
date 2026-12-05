@@ -6,66 +6,32 @@ FROM almalinux:10
 LABEL maintainer="Dan Petrisko <petrisko@cs.washington.edu>"
 
 # CodeReady Builder (flex-devel, help2man, ...) and EPEL (ccache, dtc, ...)
-RUN dnf install -y dnf-plugins-core && \
+RUN dnf install -y --setopt=tsflags=nodocs dnf-plugins-core && \
     dnf config-manager --set-enabled crb && \
-    dnf install -y epel-release && \
+    dnf install -y --setopt=tsflags=nodocs epel-release && \
     dnf clean all
 
 # Common devel packages
-RUN dnf install -y --setopt=install_weak_deps=False \
+# No docs or weak dependencies, to keep the image small
+RUN dnf install -y --setopt=install_weak_deps=False --setopt=tsflags=nodocs \
         autoconf automake libtool bash bc binutils bison bzip2 ca-certificates \
         cmake ninja-build cpio curl diffutils dtc file findutils flex flex-devel \
         gawk gcc gcc-c++ git gperf gzip help2man java-21-openjdk-headless \
         libffi-devel libuuid-devel make numactl patch perl perl-FindBin \
-        perl-doc perl-ExtUtils-MakeMaker pkgconf-pkg-config procps-ng \
-        python3 python3-devel python3-pip readline-devel rsync sed shadow-utils \
-        tar tcl tcl-devel unzip vim-enhanced wget which xz zlib-devel \
+        perl-ExtUtils-MakeMaker pkgconf-pkg-config procps-ng \
+        python3 python3-devel python3-pip readline-devel rsync sed \
+        tar tcl tcl-devel unzip wget which xz zlib-devel \
         ccache gperftools-devel iverilog \
     && dnf clean all && rm -rf /var/cache/dnf
 
-# Accept arguments for user and group
-ARG USER_NAME
-ARG USER_ID
-ARG GROUP_NAME
-ARG GROUP_ID
-ARG OTHER_GROUPS
-ARG WORKDIR=/work
-
-# Only create the group if it doesn't exist
-RUN getent group $GROUP_ID || groupadd --gid $GROUP_ID $GROUP_NAME
-
-# Use --no-log-init to deal with large userids creating giant log files
-RUN useradd --no-log-init --uid $USER_ID --gid $GROUP_ID --home-dir $WORKDIR $USER_NAME
-
-# Add the user to other groups
-RUN for gid in ${OTHER_GROUPS}; do \
-        groupadd -g $gid "group$gid" || true; \
-        usermod -aG "$(getent group $gid | cut -d: -f1)" "$USER_NAME"; \
-    done
-
-# Create directory for extra installation
-RUN mkdir -p /opt && chgrp $GROUP_ID /opt && chmod 775 /opt
-
-# Create custom entrypoint script
-COPY entrypoint.rhel10.sh /usr/bin/entrypoint.sh
-RUN chmod +x /usr/bin/entrypoint.sh
-
-# Create the default workdir
-RUN mkdir -p ${WORKDIR}
-RUN chown ${USER_NAME} ${WORKDIR}
-
-# Set the default workdir
-WORKDIR $WORKDIR
-
-# Set the current user
-USER $USER_NAME
-
-# Create a python virtualenv
+# Python packages in a venv that any user can run
 ENV VIRTUAL_ENV=/opt/venv
-RUN python3 -m venv $VIRTUAL_ENV
+ENV PATH=$VIRTUAL_ENV/bin:$PATH
 COPY requirements.txt /opt/venv/
-RUN /opt/venv/bin/pip install -r /opt/venv/requirements.txt
+RUN python3 -m venv $VIRTUAL_ENV && pip install --no-cache-dir -r /opt/venv/requirements.txt
 
-# Kick off with bash
-ENTRYPOINT [ "/usr/bin/entrypoint.sh" ]
+# No user is baked in: run with your own uid/gid (docker run --user, or podman
+# --userns=keep-id) and mount the repo at its own path; see docker/Makefile.
+# HOME must be writable for whatever uid runs the container.
+ENV HOME=/tmp
 CMD ["/bin/bash"]

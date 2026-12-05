@@ -4,9 +4,10 @@ name: CI
 #   build-image -> build-tools (build + smoke test) -> package -> canary
 # Every stage runs once per platform in docker/ (Dockerfile.<platform>).
 #
-# Jobs run on the Ubuntu host and use `docker run` for the steps that must
-# happen inside the platform image, with the workspace bind-mounted. The image
-# user takes the runner's uid/gid so the container can write to the workspace.
+# Jobs run on the Ubuntu host and use `make -C docker run`, the same target
+# maintainers use locally, for the steps that must happen inside the platform
+# image: the workspace is mounted at its own path and the container runs as the
+# runner's uid/gid.
 
 on:
   push:
@@ -32,8 +33,6 @@ env:
   # Fork PRs can't push to this repo's registry, so they reuse the image
   # published from the default branch (IMAGE_REPO:<platform>).
   CAN_PUSH: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-  # Workspace mount point inside the container (the image's WORKDIR is /work)
-  CTR_DIR: /work/black-parrot-tools
 
 jobs:
   # Lints the workflow files (with shellcheck on their run: scripts)
@@ -56,8 +55,6 @@ jobs:
       - name: Pick image tag
         id: ref
         run: |
-          echo "uid=$(id -u)" >> "$GITHUB_OUTPUT"
-          echo "gid=$(id -g)" >> "$GITHUB_OUTPUT"
           if [ "$GITHUB_REF" = "refs/heads/${{ github.event.repository.default_branch }}" ]; then
             echo "latest=${IMAGE_REPO}:${{ matrix.platform }}" >> "$GITHUB_OUTPUT"
           fi
@@ -80,11 +77,6 @@ jobs:
           file: docker/Dockerfile.${{ matrix.platform }}
           push: true
           no-cache: ${{ inputs.rebuild_image == true }}
-          build-args: |
-            USER_NAME=runner
-            USER_ID=${{ steps.ref.outputs.uid }}
-            GROUP_NAME=runner
-            GROUP_ID=${{ steps.ref.outputs.gid }}
           tags: |
             ${{ env.IMAGE_REPO }}:${{ matrix.platform }}-${{ github.sha }}
             ${{ steps.ref.outputs.latest }}
@@ -103,6 +95,7 @@ jobs:
     env:
       IMAGE: ghcr.io/${{ github.repository }}:${{ matrix.platform }}${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('-{0}', github.sha) || '' }}
       TOOL: ${{ matrix.tool }}
+      PLATFORM: ${{ matrix.platform }}
     steps:
       - name: Free disk space
         run: |
@@ -119,15 +112,8 @@ jobs:
 
       - name: Build and smoke test ${{ matrix.tool }}
         run: |
-          docker run --rm \
-            -v "$GITHUB_WORKSPACE:$CTR_DIR" -w "$CTR_DIR" \
-            -e BP_INSTALL_DIR="$CTR_DIR/install" \
-            -e BP_WORK_DIR="$CTR_DIR/work" \
-            -e TOOL -e JOBS="$(nproc)" \
-            "$IMAGE" bash -c '
-              git config --global --add safe.directory "*"
-              make build.$TOOL smoke.$TOOL
-            '
+          make -C docker run PLATFORM="$PLATFORM" IMAGE="$IMAGE" \
+            CMD="make build.$TOOL smoke.$TOOL"
 
       - name: Pack installation
         run: tar -C install -czf install-${{ matrix.tool }}.tar.gz .
@@ -194,11 +180,4 @@ jobs:
 
       - name: Build BlackParrot and run its demo
         run: |
-          docker run --rm \
-            -v "$GITHUB_WORKSPACE:$CTR_DIR" -w "$CTR_DIR" \
-            -e BP_INSTALL_DIR="$CTR_DIR/install" \
-            -e BP_WORK_DIR="$CTR_DIR/work" \
-            "$IMAGE" bash -c '
-              git config --global --add safe.directory "*"
-              make canary
-            '
+          make -C docker run PLATFORM="$PLATFORM" IMAGE="$IMAGE" CMD="make canary"
