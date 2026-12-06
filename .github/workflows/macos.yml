@@ -34,26 +34,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
-
-      # GNU make (Apple's is 3.81), and keg-only bison/flex/readline/libffi
-      # that need to be put on the search paths by hand
+      # Same steps as the README's macOS section: docker/Brewfile, then gmake
+      # (the Makefile adds Homebrew's keg-only packages to the search paths)
       - name: Install dependencies
-        run: |
-          brew install make autoconf automake bison flex help2man ccache cmake ninja \
-            pkg-config readline libffi tcl-tk icarus-verilog
-          {
-            echo "$(brew --prefix make)/libexec/gnubin"
-            echo "$(brew --prefix bison)/bin"
-            echo "$(brew --prefix flex)/bin"
-          } >> "$GITHUB_PATH"
-          {
-            echo "CPATH=$(brew --prefix flex)/include"
-            echo "CMAKE_PREFIX_PATH=$(brew --prefix readline):$(brew --prefix libffi):$(brew --prefix tcl-tk):$(brew --prefix flex)"
-          } >> "$GITHUB_ENV"
+        run: brew bundle --file docker/Brewfile
 
       - name: Python venv
         run: |
@@ -62,4 +46,4 @@ jobs:
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Build and smoke test ${{ matrix.tool }}
-        run: make "build.$TOOL" "smoke.$TOOL"
+        run: gmake "build.$TOOL" "smoke.$TOOL"

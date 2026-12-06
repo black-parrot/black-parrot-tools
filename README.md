@@ -63,6 +63,7 @@ Submodules are omitted; explore them by following their hyperlinks.
             |---Dockerfile.rhel10           # Dockerfile for RHEL 10 (AlmaLinux 10 base)
             |---Makefile                    # runs the images with this repo mounted, as you
             |---requirements.txt            # pinned python requirements for docker images
+            |---Brewfile                    # Homebrew packages for native macOS builds
 
 
 ## Testing
@@ -97,6 +98,17 @@ The repo is mounted at its own path and the container runs as you (`--user $(id 
 
 `DOCKER=podman` uses podman, and `DOCKER_ARGS` passes extra `docker run` arguments (for example, `DOCKER_ARGS="-v /gro/cad:/cad"`).
 When this repo is a submodule, the meta-repo is mounted, since installs go there.
+
+## macOS (Homebrew)
+
+docker/Brewfile is the macOS counterpart of the Dockerfiles: it lists the Homebrew packages the tools need to build natively on macOS (Apple Silicon).
+On macOS the Makefile puts Homebrew's bison, flex, openjdk, readline, libffi and tcl-tk first on the search paths, since Apple's versions are too old or missing.
+Use `gmake`, Homebrew's GNU make, because Apple's make (3.81) is too old.
+CI builds and smoke tests every tool this way on every PR (.github/workflows/macos.yml), as a best-effort check that doesn't block merging.
+
+    brew bundle --file docker/Brewfile;              # installs the dependencies
+    python3 -m venv venv && venv/bin/pip install -r docker/requirements.txt && export PATH=$PWD/venv/bin:$PATH
+    gmake tools;                                     # builds natively
 
 ## Issues
 
