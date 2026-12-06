@@ -8,8 +8,8 @@ name: Bump tools
 # Pushes made with GITHUB_TOKEN don't trigger workflows, so this dispatches CI
 # on the bump branch itself; its checks attach to the PR's head commit.
 #
-# On PRs that touch this workflow or the Makefile it runs as a dry run: it
-# reports what each tool would move to, without pushing or opening PRs.
+# On PRs that touch this workflow, the Makefile or ci/ci.mk, it runs as a dry
+# run: it reports what each tool would move to, without pushing or opening PRs.
 #
 # Set the repository variable BUMP_AUTOMERGE=true to enable auto-merge on bump
 # PRs. Only do that once master requires the ci-ok check, or the PRs merge
@@ -23,6 +23,7 @@ on:
     paths:
       - .github/workflows/bump.yml
       - Makefile
+      - ci/ci.mk
 
 permissions:
   contents: write

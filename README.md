@@ -55,9 +55,9 @@ Submodules are omitted; explore them by following their hyperlinks.
                 |---macos.yml               # best-effort native macOS builds
                 |---alert.yml               # opens/closes issues for failures on master and bump PRs
             |---dependabot.yml              # weekly Actions, base image and Python updates
-        |---Makefile                        # all build, smoke test and maintenance targets
+        |---Makefile                        # build targets (includes ci/ci.mk)
         |---patches                         # local changes to tools, as git format-patch files
-        |---ci                              # small inputs for the smoke tests
+        |---ci                              # CI targets (ci.mk: smoke tests, canary, bump) and smoke test inputs
         |---docker
             |---Dockerfile.ubuntu26.04      # Dockerfile for Ubuntu 26.04 LTS
             |---Dockerfile.rhel10           # Dockerfile for RHEL 10 (AlmaLinux 10 base)
