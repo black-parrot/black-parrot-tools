@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   alert:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     if: >-
       contains(fromJSON('["success", "failure", "timed_out"]'), github.event.workflow_run.conclusion) &&
       github.event.workflow_run.head_repository.full_name == github.repository
