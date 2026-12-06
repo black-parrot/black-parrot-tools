@@ -1,0 +1,70 @@
+From 45162619fdf6c1fffc64f94f3e6ff1fc94bc1e43 Mon Sep 17 00:00:00 2001
+From: black-parrot-tools <black-parrot-tools@localhost>
+Date: Sun, 6 Dec 2026 00:22:29 +0000
+Subject: [PATCH 2/2] Build Cacti with clang and on non-x86 hosts
+
+Drop the GCC-only -gstabs+ and the -m64 flag from Cacti's makefile so
+it builds with clang (macOS) as well as GCC.
+---
+ Makefile                     |  1 +
+ patches/cacti-portable.patch | 26 ++++++++++++++++++++++++++
+ 2 files changed, 27 insertions(+)
+ create mode 100644 patches/cacti-portable.patch
+
+diff --git a/Makefile b/Makefile
+index cc6ab28..fd8e5a8 100644
+--- a/Makefile
++++ b/Makefile
+@@ -19,16 +19,17 @@ clean:
+ # TOOLS
+ #=======================================
+ 
+ tools: $(CACTI_BUILD_DIR)
+ 
+ $(CACTI_BUILD_DIR):
+ 	mkdir -p $(@D)
+ 	git clone https://github.com/HewlettPackard/Cacti.git $@
+ 	cd $@; git checkout 1ffd8dfb10303d306ecd8d215320aea07651e878
+ 	cd $@; git apply $(TOP_DIR)/patches/cacti.patch
++	cd $@; git apply $(TOP_DIR)/patches/cacti-portable.patch
+ 	sh $(TOP_DIR)/patches/nmlimitremoval_patch.sh
+ 	cd $@; make -j4
+ 
+ clean_tools:
+ 	rm -rf $(CACTI_BUILD_DIR)
+ 
+diff --git a/patches/cacti-portable.patch b/patches/cacti-portable.patch
+new file mode 100644
+index 0000000..23c4d6d
+--- /dev/null
++++ b/patches/cacti-portable.patch
+@@ -0,0 +1,26 @@
++Build Cacti with clang and on non-x86 hosts: -gstabs+ is GCC-only (and
++GCC dropped STABS), and -m64 isn't accepted for every 64-bit target.
++
++diff --git a/cacti.mk b/cacti.mk
++--- a/cacti.mk
+++++ b/cacti.mk
++@@ -13,7 +13,7 @@ INCS = -lm
++ 
++ ifeq ($(TAG),dbg)
++   DBG = -Wall 
++-  OPT = -ggdb -g -O0 -DNTHREADS=1  -gstabs+
+++  OPT = -ggdb -g -O0 -DNTHREADS=1
++ else
++   DBG = 
++   OPT = -g  -msse2 -mfpmath=sse -DNTHREADS=$(NTHREADS)
++@@ -21,8 +21,8 @@ endif
++ 
++ #CXXFLAGS = -Wall -Wno-unknown-pragmas -Winline $(DBG) $(OPT) 
++ CXXFLAGS = -Wno-unknown-pragmas $(DBG) $(OPT) 
++-CXX = g++ -m64
++-CC  = gcc -m64
+++CXX = g++
+++CC  = gcc
++ 
++ SRCS  = area.cc bank.cc mat.cc main.cc Ucache.cc io.cc technology.cc basic_circuit.cc parameter.cc \
++ 		decoder.cc component.cc uca.cc subarray.cc wire.cc htree2.cc extio.cc extio_technology.cc \
+-- 
+2.53.0
+
