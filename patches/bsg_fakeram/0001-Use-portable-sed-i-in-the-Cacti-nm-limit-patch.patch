@@ -1,0 +1,26 @@
+From 3c76a20f263a74e5ccd6a35cb0f32cb141360e31 Mon Sep 17 00:00:00 2001
+From: black-parrot-tools <black-parrot-tools@localhost>
+Date: Sun, 6 Dec 2026 00:22:13 +0000
+Subject: [PATCH 1/2] Use portable sed -i in the Cacti nm limit patch
+
+BSD sed (macOS) requires a suffix argument to -i; -i.bak works with
+both GNU and BSD sed.
+---
+ patches/nmlimitremoval_patch.sh | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/patches/nmlimitremoval_patch.sh b/patches/nmlimitremoval_patch.sh
+index 3afe4a6..e2e5ec8 100644
+--- a/patches/nmlimitremoval_patch.sh
++++ b/patches/nmlimitremoval_patch.sh
+@@ -1,4 +1,6 @@
+ if ! grep -Fxq '//  else if (F_sz_um > 0.091)' ./tools/cacti/io.cc
+ then
+- sed -i '/else if (F_sz_um > 0.091)/,/\}/'' s/^/\/\//' ./tools/cacti/io.cc
++ # -i.bak works with both GNU and BSD (macOS) sed
++ sed -i.bak '/else if (F_sz_um > 0.091)/,/\}/'' s/^/\/\//' ./tools/cacti/io.cc
++ rm -f ./tools/cacti/io.cc.bak
+ fi
+-- 
+2.53.0
+
