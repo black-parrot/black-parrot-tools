@@ -2,8 +2,9 @@ name: Release
 
 # Publishes each master commit that passes CI as a GitHub release named
 # <date>-<sha7>, with tools-<platform>.tar.gz for each Linux platform and, when
-# the macOS workflow passed too, tools-macos-arm64.tar.gz. The newest is always
-# at releases/latest/download/tools-<platform>.tar.gz.
+# the macOS workflow passed too, tools-macos-arm64.tar.gz. Only releases with
+# every platform are marked Latest, so releases/latest/download/... always
+# serves the newest complete release.
 #
 # Runs whenever CI or macOS finishes on master. It publishes once CI has passed
 # and macOS has finished (either way); until then it exits and waits for the
@@ -95,7 +96,7 @@ jobs:
           runs="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs"
           {
             echo "Tools built and tested by [CI]($runs/$CI_ID)${MAC_ID:+ and [macOS]($runs/$MAC_ID)} at $SHA."
-            [ -n "$MAC_ID" ] || echo "The macOS build didn't pass for this commit, so this release has no macOS package."
+            [ -n "$MAC_ID" ] || echo "The macOS build didn't pass for this commit, so this release has no macOS package and isn't marked Latest."
             echo
             for f in tools-*.tar.gz; do
               p=${f#tools-}; p=${p%.tar.gz}
@@ -107,18 +108,21 @@ jobs:
             echo '```'
           } > notes.md
           cat notes.md
-          gh release create "$tag" tools-*.tar.gz --target "$SHA" --title "$tag" --notes-file notes.md
+          gh release create "$tag" tools-*.tar.gz --target "$SHA" --title "$tag" --notes-file notes.md \
+            --latest="$([ -n "$MAC_ID" ] && echo true || echo false)"
 
       # Keeps the newest RELEASES_KEPT releases this workflow made (tags like
-      # 2026.12.05-abc1234); releases made by hand are never touched
+      # 2026.12.05-abc1234), plus the one marked Latest; releases made by hand
+      # are never touched
       - name: Delete old releases
         if: steps.state.outputs.publish
         env:
           RELEASES_KEPT: 10
         run: |
-          gh release list --limit 1000 --json tagName,createdAt -q \
+          gh release list --limit 1000 --json tagName,createdAt,isLatest -q \
             '[.[] | select(.tagName | test("^[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}-[0-9a-f]{7}$"))]
-             | sort_by(.createdAt) | reverse | .['"$RELEASES_KEPT"':][].tagName' |
+             | sort_by(.createdAt) | reverse | .['"$RELEASES_KEPT"':][]
+             | select(.isLatest | not) | .tagName' |
           while read -r tag; do
             echo "Deleting $tag"
             gh release delete "$tag" --yes --cleanup-tag

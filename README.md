@@ -110,9 +110,9 @@ Issue categories we appreciate:
 ## CI Packaging
 
 Every merge to master that passes CI is published as a [GitHub release](https://github.com/black-parrot/black-parrot-tools/releases) named `<date>-<commit>`, with one tarball per platform and the tool versions in its notes.
-The macOS tarball (Apple Silicon) is included when the macOS build passes for that commit; a macOS failure doesn't hold back the release.
+The macOS tarball (Apple Silicon) is included when the macOS build passes for that commit; a macOS failure doesn't hold back the release, but only releases with every platform are marked Latest.
 The newest 10 of these releases are kept.
-The newest is always at a stable URL for each platform:
+The newest complete release is always at a stable URL for each platform:
 
     curl -LO https://github.com/black-parrot/black-parrot-tools/releases/latest/download/tools-ubuntu26.04.tar.gz
     curl -LO https://github.com/black-parrot/black-parrot-tools/releases/latest/download/tools-rhel10.tar.gz
