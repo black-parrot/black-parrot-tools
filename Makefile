@@ -192,10 +192,16 @@ _build.axe:
 	cd $(call src,axe)/src && ./make.sh
 	cp $(call src,axe)/src/axe $(BP_BIN_DIR)
 
-# Builds in place; consumers use the Cacti build under bsg_fakeram/tools
+# Installs the generator scripts and its Cacti build (without objects) to
+# lib/bsg_fakeram; run it with CACTI_BUILD_DIR=<that>/tools/cacti
+fakeram_dir = $(BP_INSTALL_DIR)/lib/bsg_fakeram
 _build.bsg_fakeram:
-	$(MAKE) -C $(TOP)/bsg_fakeram clean_tools
-	$(MAKE) -j1 -C $(TOP)/bsg_fakeram tools
+	$(call patched_src,bsg_fakeram)
+	$(MAKE) -j1 -C $(call src,bsg_fakeram) tools
+	rm -rf $(fakeram_dir) && mkdir -p $(fakeram_dir)/tools
+	cp -r $(call src,bsg_fakeram)/scripts $(fakeram_dir)/
+	cp -r $(call src,bsg_fakeram)/tools/cacti $(fakeram_dir)/tools/
+	rm -rf $(fakeram_dir)/tools/cacti/.git $(fakeram_dir)/tools/cacti/obj_*
 
 PYVERILOG_URL := https://github.com/PyHDI/Pyverilog.git
 PYVERILOG_VER := 1.1.3
@@ -267,9 +273,9 @@ _smoke.bsg_sv2v:
 	! grep -q GTECH_ $(SMOKE_DIR)/bsg_sv2v/smoke_elab.sv2v.v
 	grep -q 'assign n1 = a & b;' $(SMOKE_DIR)/bsg_sv2v/smoke_elab.sv2v.v
 
-# Generate one SRAM with the in-place Cacti build
+# Generate one SRAM with the installed generator
 _smoke.bsg_fakeram:
-	CACTI_BUILD_DIR=$(TOP)/bsg_fakeram/tools/cacti $(PYTHON) $(TOP)/bsg_fakeram/scripts/run.py \
+	CACTI_BUILD_DIR=$(fakeram_dir)/tools/cacti $(PYTHON) $(fakeram_dir)/scripts/run.py \
 		$(TEST_DIR)/smoke_fakeram.cfg --output_dir $(SMOKE_DIR)/bsg_fakeram
 	cd $(SMOKE_DIR)/bsg_fakeram/smoke_sram_32x32_1rw && test -s smoke_sram_32x32_1rw.lib \
 		&& test -s smoke_sram_32x32_1rw.lef && test -s smoke_sram_32x32_1rw.v
