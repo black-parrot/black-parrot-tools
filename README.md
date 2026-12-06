@@ -1,5 +1,10 @@
 ![BlackParrot Logo](docs/bp_logo.png)
 
+[![CI](https://github.com/black-parrot/black-parrot-tools/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/black-parrot/black-parrot-tools/actions/workflows/ci.yml?query=branch%3Amaster)
+[![macOS](https://github.com/black-parrot/black-parrot-tools/actions/workflows/macos.yml/badge.svg?branch=master)](https://github.com/black-parrot/black-parrot-tools/actions/workflows/macos.yml?query=branch%3Amaster)
+[![Bump tools](https://github.com/black-parrot/black-parrot-tools/actions/workflows/bump.yml/badge.svg?branch=master)](https://github.com/black-parrot/black-parrot-tools/actions/workflows/bump.yml?query=branch%3Amaster)
+[![Release](https://img.shields.io/github/v/release/black-parrot/black-parrot-tools?sort=date&display_name=tag)](https://github.com/black-parrot/black-parrot-tools/releases/latest)
+
 
 # BlackParrot Tools Repository
 
@@ -76,30 +81,6 @@ CI runs it against the packaged tools, so a tool bump that breaks BlackParrot fa
 
 To reproduce CI exactly, run these targets inside a platform image (see Docker Containerization below), or run the whole GitHub Actions workflow locally with [act](https://github.com/nektos/act).
 
-## Updating Tools
-
-`make bump.<tool>` moves a tool's submodule to its newest upstream release (`vX.Y` or `vX.Y.Z` tags) and stages it.
-Tools that don't tag releases (axe, bsg_sv2v, bsg_fakeram) follow their upstream default branch.
-It never moves a submodule backwards, so a pin past the latest release (for example, an upstream fix) stays until a newer release contains it.
-
-Every Monday the Bump tools workflow (.github/workflows/bump.yml) runs `make bump.<tool>` for each tool and opens or updates one PR per tool on branch `bump/<tool>`.
-CI on that PR builds and smoke tests the tool and runs the BlackParrot canary.
-To enable auto-merge for those PRs, first require the `ci-ok` check on master (it passes only when every CI job passed), then set the repository variable `BUMP_AUTOMERGE=true`.
-
-Failures nobody would otherwise see become issues labeled `ci-alert` (.github/workflows/alert.yml): CI, macOS or the bump workflow failing on master, and CI failing on a `bump/<tool>` branch.
-Each issue gets a comment on every further failure and closes itself when the next run passes, so the open `ci-alert` issues are the list of things that need a person.
-Dependabot keeps the GitHub Actions versions, the base image digests and the pinned Python packages in docker/requirements.txt current with weekly PRs.
-
-## Important Flags
-
-Most variables have sensible defaults.
-However, you may find these useful to override.
-
-    BP_WORK_DIR     ?= ./work      ; # intermediate build directory
-    BP_INSTALL_DIR  ?= ./install   ; # installation directory (<superproject>/install when this repo is a submodule)
-    JOBS            ?= $(nproc)    ; # parallel jobs for each tool build
-    BP_REF          ?= master      ; # BlackParrot branch or tag for the canary
-
 ## Docker Containerization
 
 We provide Dockerfiles in docker/ to (mostly) match our internal build environments.
@@ -117,13 +98,6 @@ The repo is mounted at its own path and the container runs as you (`--user $(id 
 `DOCKER=podman` uses podman, and `DOCKER_ARGS` passes extra `docker run` arguments (for example, `DOCKER_ARGS="-v /gro/cad:/cad"`).
 When this repo is a submodule, the meta-repo is mounted, since installs go there.
 
-## macOS
-
-The tools also build natively on macOS (Apple Silicon) with Homebrew; .github/workflows/macos.yml is the reference for the dependencies and paths.
-In short: `brew install make autoconf automake bison flex help2man ccache cmake ninja pkg-config readline libffi tcl-tk icarus-verilog gnu-sed`, a JDK for Surelog, then use `gmake` (Apple's make is too old) with Homebrew's GNU sed, bison and flex first on `PATH`.
-macOS support is best effort: the macOS workflow runs on every PR but isn't a required check.
-The Linux images also run on macOS through Docker Desktop (`make -C docker shell`), emulated on Apple Silicon.
-
 ## Issues
 
 For maintenance tractability we provide very limited support for this repository.
@@ -135,13 +109,6 @@ Issue categories we appreciate:
   - Dockerfile bugs / incompatibilities
   - OS-specific build tweaks
   - Upstream links breaking
-
-## PRs
-
-We will gratefully accept PRs for:
-  - Tool version bumps
-  - New OS support through Dockerfiles (along with necessary Makefile changes)
-  - CI enhancements
 
 ## CI Packaging
 
@@ -157,4 +124,4 @@ These releases are experimental and there is no guarantee they will work on your
 Each CI run also uploads the same tarballs as `tools-<platform>` workflow artifacts.
 
 `make versions` prints what each tool is pinned to.
-Dependabot keeps the Actions versions and the base image digests current; tool versions are bumped by the Bump tools workflow (see Updating Tools).
+Tool versions are bumped weekly by the Bump tools workflow (`make bump.<tool>`), and Dependabot keeps the Actions versions, base image digests and Python packages current.
