@@ -238,19 +238,19 @@ strip: ## strips installed ELF binaries
 	done; true' sh {} +
 
 ##########################################################
-## Smoke tests: run each tool on the small inputs in test/. CI runs each one
+## Smoke tests: run each tool on the small inputs in ci/. CI runs each one
 ## right after building the tool.
 ##########################################################
 
 SMOKE_DIR := $(BP_WORK_DIR)/smoke
-TEST_DIR  := $(TOP)/test
+CI_DIR    := $(TOP)/ci
 
 .PHONY: smoke $(addprefix smoke.,$(TOOLS))
 
 smoke: ## runs all smoke tests
 smoke: $(addprefix smoke.,$(TOOLS))
 
-$(addprefix smoke.,$(TOOLS)): smoke.%: ## runs a tool on the inputs in test/
+$(addprefix smoke.,$(TOOLS)): smoke.%: ## runs a tool on the inputs in ci/
 	rm -rf $(SMOKE_DIR)/$*
 	mkdir -p $(SMOKE_DIR)/$*
 	$(MAKE) _smoke.$*
@@ -260,39 +260,39 @@ $(addprefix smoke.,$(TOOLS)): smoke.%: ## runs a tool on the inputs in test/
 # Build and run a self-checking bench
 _smoke.verilator:
 	$(BP_BIN_DIR)/verilator --binary -j $(JOBS) --top-module smoke_tb \
-		-Mdir $(SMOKE_DIR)/verilator/obj $(TEST_DIR)/smoke.sv
+		-Mdir $(SMOKE_DIR)/verilator/obj $(CI_DIR)/smoke.sv
 	$(SMOKE_DIR)/verilator/obj/Vsmoke_tb | tee $(SMOKE_DIR)/verilator/sim.log
 	grep -q '^PASS' $(SMOKE_DIR)/verilator/sim.log
 
 # Elaborate to UHDM and check that the design made it into the database
 _smoke.surelog:
-	$(BP_BIN_DIR)/surelog -parse -elabuhdm -top smoke_top $(TEST_DIR)/smoke.sv \
+	$(BP_BIN_DIR)/surelog -parse -elabuhdm -top smoke_top $(CI_DIR)/smoke.sv \
 		-o $(SMOKE_DIR)/surelog
 	$(BP_BIN_DIR)/uhdm-dump $(SMOKE_DIR)/surelog/slpp_all/surelog.uhdm > $(SMOKE_DIR)/surelog/dump.txt
 	grep -q smoke_counter $(SMOKE_DIR)/surelog/dump.txt
 
 # Synthesize through the built-in slang frontend and check for the flops
-yosys_smoke := read_slang $(TEST_DIR)/smoke.sv --top smoke_top; synth -top smoke_top; select -assert-min 8 t:$$_*DFF*
+yosys_smoke := read_slang $(CI_DIR)/smoke.sv --top smoke_top; synth -top smoke_top; select -assert-min 8 t:$$_*DFF*
 _smoke.yosys:
 	$(BP_BIN_DIR)/yosys -q -p '$(yosys_smoke)'
 
 # The trace is forbidden under SC and allowed under TSO
 _smoke.axe:
-	test "$$($(BP_BIN_DIR)/axe check SC $(TEST_DIR)/smoke.axe)" = NO
-	test "$$($(BP_BIN_DIR)/axe check TSO $(TEST_DIR)/smoke.axe)" = OK
+	test "$$($(BP_BIN_DIR)/axe check SC $(CI_DIR)/smoke.axe)" = NO
+	test "$$($(BP_BIN_DIR)/axe check TSO $(CI_DIR)/smoke.axe)" = OK
 
 # The DC elaboration step needs a license; check the Python stage after it
 _smoke.bsg_sv2v:
 	test -x $(BP_BIN_DIR)/bsg_sv2v_run.sh
 	cd $(SMOKE_DIR)/bsg_sv2v && $(PYTHON) $(BP_INSTALL_DIR)/lib/bsg_sv2v/scripts/py/bsg_elab_to_rtl.py \
-		-i $(TEST_DIR)/smoke_elab.v -o smoke_elab.sv2v.v
+		-i $(CI_DIR)/smoke_elab.v -o smoke_elab.sv2v.v
 	! grep -q GTECH_ $(SMOKE_DIR)/bsg_sv2v/smoke_elab.sv2v.v
 	grep -q 'assign n1 = a & b;' $(SMOKE_DIR)/bsg_sv2v/smoke_elab.sv2v.v
 
 # Generate one SRAM with the installed generator
 _smoke.bsg_fakeram:
 	CACTI_BUILD_DIR=$(fakeram_dir)/tools/cacti $(PYTHON) $(fakeram_dir)/scripts/run.py \
-		$(TEST_DIR)/smoke_fakeram.cfg --output_dir $(SMOKE_DIR)/bsg_fakeram
+		$(CI_DIR)/smoke_fakeram.cfg --output_dir $(SMOKE_DIR)/bsg_fakeram
 	cd $(SMOKE_DIR)/bsg_fakeram/smoke_sram_32x32_1rw && test -s smoke_sram_32x32_1rw.lib \
 		&& test -s smoke_sram_32x32_1rw.lef && test -s smoke_sram_32x32_1rw.v
 

@@ -57,7 +57,7 @@ Submodules are omitted; explore them by following their hyperlinks.
             |---dependabot.yml              # weekly Actions, base image and Python updates
         |---Makefile                        # all build, smoke test and maintenance targets
         |---patches                         # local changes to tools, as git format-patch files
-        |---test                            # small inputs for the smoke tests
+        |---ci                              # small inputs for the smoke tests
         |---docker
             |---Dockerfile.ubuntu26.04      # Dockerfile for Ubuntu 26.04 LTS
             |---Dockerfile.rhel10           # Dockerfile for RHEL 10 (AlmaLinux 10 base)
@@ -71,10 +71,10 @@ Submodules are omitted; explore them by following their hyperlinks.
 Tests are make targets, and CI runs the same targets:
 
     make smoke;           # runs every smoke test
-    make smoke.verilator; # runs one tool on the inputs in test/
+    make smoke.verilator; # runs one tool on the inputs in ci/
     make canary;          # builds BlackParrot with the installed tools and runs its demo program
 
-Each smoke test does real work on a small input in test/: Verilator builds and runs a self-checking bench, yosys synthesizes it through `read_slang`, Surelog elaborates it to UHDM, axe checks a memory trace against two models, bsg_sv2v runs its Python stage on a GTECH netlist (the DC step needs a license), and bsg_fakeram generates an SRAM.
+Each smoke test does real work on a small input in ci/: Verilator builds and runs a self-checking bench, yosys synthesizes it through `read_slang`, Surelog elaborates it to UHDM, axe checks a memory trace against two models, bsg_sv2v runs its Python stage on a GTECH netlist (the DC step needs a license), and bsg_fakeram generates an SRAM.
 CI runs each tool's smoke test right after building it.
 
 The canary clones BlackParrot (`BP_REF`, default `master`; `BP_URL` picks the repo), builds its libraries and a Verilator model of `e_bp_default_cfg`, and runs the demo program.
