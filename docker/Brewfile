@@ -1,0 +1,20 @@
+# macOS (Homebrew) counterpart of the Dockerfiles: everything the tools need to
+# build natively. Install with `brew bundle --file docker/Brewfile`, then build
+# with `gmake` (Apple's make is too old). The Makefile puts the keg-only
+# packages (bison, flex, openjdk, readline, libffi, tcl-tk) on the search paths.
+
+brew "make"
+brew "autoconf"
+brew "automake"
+brew "bison"
+brew "flex"
+brew "help2man"
+brew "ccache"
+brew "cmake"
+brew "ninja"
+brew "pkg-config"
+brew "readline"
+brew "libffi"
+brew "tcl-tk"
+brew "icarus-verilog"
+brew "openjdk"
