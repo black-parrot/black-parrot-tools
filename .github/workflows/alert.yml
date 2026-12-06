@@ -3,7 +3,7 @@ name: Alert
 # Turns failures nobody would otherwise see into issues. When a watched run
 # fails, opens an issue labeled ci-alert (or comments on the open one with the
 # same title); when the same kind of run passes again, closes it. Watched:
-#   - CI, macOS and Bump tools on the default branch (pushes, the weekly
+#   - CI, macOS, Bump tools and Release on the default branch (pushes, the weekly
 #     schedule, manual dispatches): "<workflow> failing on master"
 #   - CI on bump/<tool> branches: "Bump <tool> failing CI", since a failing
 #     bump PR otherwise just sits there with auto-merge waiting
@@ -12,7 +12,7 @@ name: Alert
 
 on:
   workflow_run:
-    workflows: [CI, macOS, Bump tools]
+    workflows: [CI, macOS, Bump tools, Release]
     types: [completed]
 
 permissions:

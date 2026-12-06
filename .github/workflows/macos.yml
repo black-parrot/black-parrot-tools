@@ -1,8 +1,9 @@
 name: macOS
 
 # Native macOS (Apple Silicon) builds of each tool with Homebrew dependencies,
-# plus the same smoke tests Linux CI runs. Best effort: this workflow is not
-# part of ci-ok, so a macOS failure shows on the PR but doesn't block merging.
+# plus the same smoke tests Linux CI runs, packaged as tools-macos-arm64. Best
+# effort: this workflow is not part of ci-ok, so a macOS failure shows on the PR
+# but doesn't block merging, and a release then ships without the macOS package.
 # macOS runners need no license; macOS can't run in Docker, so this is the one
 # job that runs on the runner itself.
 
@@ -32,7 +33,12 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_INSTALL_CLEANUP: 1
     steps:
+      # Don't leave this repo's token in git config: make clones the tool
+      # submodules from other repos, and sending the token there can get a 401
+      # (git then fails with "could not read Username")
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Same steps as the README's macOS section: docker/Brewfile, then gmake
       # (the Makefile adds Homebrew's keg-only packages to the search paths)
@@ -47,3 +53,42 @@ jobs:
 
       - name: Build and smoke test ${{ matrix.tool }}
         run: gmake "build.$TOOL" "smoke.$TOOL"
+
+      - name: Pack installation
+        run: tar -C install -czf "install-$TOOL.tar.gz" .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: install-macos-arm64-${{ matrix.tool }}
+          path: install-${{ matrix.tool }}.tar.gz
+          retention-days: 7
+
+  # Merges the per-tool installs into tools-macos-arm64, which release.yml
+  # attaches to the release when this workflow passes
+  package:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: install-macos-arm64-*
+          merge-multiple: true
+
+      - name: Merge installations
+        run: |
+          mkdir install
+          for t in install-*.tar.gz; do tar -C install -xzf "$t"; done
+          tar -C install -czf tools-macos-arm64.tar.gz .
+
+      - uses: actions/upload-artifact@v7
+        id: upload
+        with:
+          name: tools-macos-arm64
+          path: tools-macos-arm64.tar.gz
+          retention-days: 30
+
+      - name: Link the package
+        env:
+          URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          echo "- **macos-arm64**: [tools-macos-arm64]($URL)" >> "$GITHUB_STEP_SUMMARY"

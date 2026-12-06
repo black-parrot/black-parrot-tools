@@ -53,6 +53,7 @@ Submodules are omitted; explore them by following their hyperlinks.
                 |---ci.yml                  # GitHub Actions pipeline: images, tool builds, smoke tests, canary
                 |---bump.yml                # weekly tool bump PRs
                 |---macos.yml               # best-effort native macOS builds
+                |---release.yml             # publishes each passing master commit as a release
                 |---alert.yml               # opens/closes issues for failures on master and bump PRs
             |---dependabot.yml              # weekly Actions, base image and Python updates
         |---Makefile                        # build targets (includes ci/ci.mk)
@@ -109,17 +110,20 @@ Issue categories we appreciate:
 ## CI Packaging
 
 Every merge to master that passes CI is published as a [GitHub release](https://github.com/black-parrot/black-parrot-tools/releases) named `<date>-<commit>`, with one tarball per platform and the tool versions in its notes.
+The macOS tarball (Apple Silicon) is included when the macOS build passes for that commit; a macOS failure doesn't hold back the release, but only releases with every platform are marked Latest.
 The newest 10 of these releases are kept.
-The newest is always at a stable URL for each platform:
+The newest complete release is always at a stable URL for each platform:
 
     curl -LO https://github.com/black-parrot/black-parrot-tools/releases/latest/download/tools-ubuntu26.04.tar.gz
     curl -LO https://github.com/black-parrot/black-parrot-tools/releases/latest/download/tools-rhel10.tar.gz
+    curl -LO https://github.com/black-parrot/black-parrot-tools/releases/latest/download/tools-macos-arm64.tar.gz
 
 Each release's notes also link that release's tarball for each platform.
 
 The tarballs unpack into an install directory (`bin/`, `share/`, ...).
 Some tools, such as Verilator, embed their install path, so use them from the path CI built them at or rebuild locally.
 These releases are experimental and there is no guarantee they will work on your machine, especially across OS differences.
+The macOS tools link against Homebrew libraries, so install docker/Brewfile first (see macOS above); the binaries are unsigned, so if a browser download is quarantined, clear it with `xattr -dr com.apple.quarantine`.
 Each CI run, including on PRs, also uploads the same tarballs as `tools-<platform>` workflow artifacts and links each one from the run's summary page.
 
 `make versions` prints what each tool is pinned to.
