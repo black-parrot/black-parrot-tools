@@ -88,7 +88,7 @@ When this repo is a submodule, the meta-repo is mounted, since installs go there
 docker/Brewfile is the macOS counterpart of the Dockerfiles: it lists the Homebrew packages the tools need to build natively on macOS (Apple Silicon).
 On macOS the Makefile puts Homebrew's bison, flex, openjdk, readline, libffi and tcl-tk first on the search paths, since Apple's versions are too old or missing.
 Use `gmake`, Homebrew's GNU make, because Apple's make (3.81) is too old.
-CI builds every tool this way on every PR (.github/workflows/macos.yml), as a best-effort check that doesn't block merging.
+CI builds and smoke tests every tool this way on every PR (.github/workflows/macos.yml), as a best-effort check that doesn't block merging.
 
     brew bundle --file docker/Brewfile;              # installs the dependencies
     python3 -m venv venv && venv/bin/pip install -r docker/requirements.txt && export PATH=$PWD/venv/bin:$PATH
