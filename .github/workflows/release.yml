@@ -69,6 +69,8 @@ jobs:
         if: steps.state.outputs.publish
         with:
           ref: ${{ env.SHA }}
+          # the submodule clones below go to other repos; see macos.yml
+          persist-credentials: false
 
       - uses: actions/download-artifact@v8
         if: steps.state.outputs.publish

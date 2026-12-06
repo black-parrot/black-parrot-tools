@@ -33,7 +33,12 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_INSTALL_CLEANUP: 1
     steps:
+      # Don't leave this repo's token in git config: make clones the tool
+      # submodules from other repos, and sending the token there can get a 401
+      # (git then fails with "could not read Username")
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Same steps as the README's macOS section: docker/Brewfile, then gmake
       # (the Makefile adds Homebrew's keg-only packages to the search paths)
