@@ -4,10 +4,11 @@ name: CI
 #   build-image -> build-tools (build + smoke test) -> package -> canary
 # Every stage runs once per platform in docker/ (Dockerfile.<platform>).
 #
-# Jobs run on the Ubuntu host and use `make -C docker run`, the same target
-# maintainers use locally, for the steps that must happen inside the platform
-# image: the workspace is mounted at its own path and the container runs as the
-# runner's uid/gid.
+# Jobs run on GitHub's newest Ubuntu VM (ubuntu-latest), which only hosts
+# Docker: the platforms that matter are the images. Steps that must happen
+# inside a platform image use `make -C docker run`, the same target maintainers
+# use locally: the workspace is mounted at its own path and the container runs
+# as the runner's uid/gid.
 
 on:
   push:
@@ -37,14 +38,14 @@ env:
 jobs:
   # Lints the workflow files (with shellcheck on their run: scripts)
   lint-workflows:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7
 
   build-image:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -85,7 +86,7 @@ jobs:
 
   build-tools:
     needs: build-image
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -128,7 +129,7 @@ jobs:
   # download): merges the per-tool installs into one artifact per platform.
   package:
     needs: build-tools
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -163,7 +164,7 @@ jobs:
   # Builds BlackParrot with the packaged tools and runs its demo program
   canary:
     needs: package
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -196,7 +197,7 @@ jobs:
   ci-ok:
     if: always()
     needs: [lint-workflows, build-image, build-tools, package, canary]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - name: Check job results
         env:
