@@ -1,14 +1,16 @@
-From 45162619fdf6c1fffc64f94f3e6ff1fc94bc1e43 Mon Sep 17 00:00:00 2001
+From 86e3f81529133dc477d7243cf0dc48f90643445a Mon Sep 17 00:00:00 2001
 From: black-parrot-tools <black-parrot-tools@localhost>
 Date: Sun, 6 Dec 2026 00:22:29 +0000
 Subject: [PATCH 2/2] Build Cacti with clang and on non-x86 hosts
 
-Drop the GCC-only -gstabs+ and the -m64 flag from Cacti's makefile so
-it builds with clang (macOS) as well as GCC.
+Apply patches/cacti-portable.patch after cacti.patch. It drops the
+GCC-only -gstabs+ and the -m64 flag from Cacti's makefile and fixes the
+two constructs clang rejects (a string literal pasted against a macro,
+and a default argument repeated on a constructor definition).
 ---
- Makefile                     |  1 +
- patches/cacti-portable.patch | 26 ++++++++++++++++++++++++++
- 2 files changed, 27 insertions(+)
+ Makefile                     |   1 +
+ patches/cacti-portable.patch | 133 +++++++++++++++++++++++++++++++++++
+ 2 files changed, 134 insertions(+)
  create mode 100644 patches/cacti-portable.patch
 
 diff --git a/Makefile b/Makefile
@@ -35,17 +37,28 @@ index cc6ab28..fd8e5a8 100644
  
 diff --git a/patches/cacti-portable.patch b/patches/cacti-portable.patch
 new file mode 100644
-index 0000000..23c4d6d
+index 0000000..d5add36
 --- /dev/null
 +++ b/patches/cacti-portable.patch
-@@ -0,0 +1,26 @@
-+Build Cacti with clang and on non-x86 hosts: -gstabs+ is GCC-only (and
-+GCC dropped STABS), and -m64 isn't accepted for every 64-bit target.
+@@ -0,0 +1,133 @@
++Build Cacti with clang and on non-x86 hosts:
++ - drop -gstabs+ (GCC-only; GCC itself dropped STABS) and -m64 (not
++   accepted for every 64-bit target)
++ - space out "."VER_COMMENT_CACTI, which C++11 parses as a literal suffix
++ - drop the default argument repeated on Nuca's constructor definition
 +
 +diff --git a/cacti.mk b/cacti.mk
++index b675d75..407609d 100644
 +--- a/cacti.mk
 ++++ b/cacti.mk
-+@@ -13,7 +13,7 @@ INCS = -lm
++@@ -6,30 +6,30 @@ SHELL = /bin/sh
++ ifndef NTHREADS
++   NTHREADS = 8
++ endif
++ 
++ 
++ LIBS = 
++ INCS = -lm
 + 
 + ifeq ($(TAG),dbg)
 +   DBG = -Wall 
@@ -54,7 +67,7 @@ index 0000000..23c4d6d
 + else
 +   DBG = 
 +   OPT = -g  -msse2 -mfpmath=sse -DNTHREADS=$(NTHREADS)
-+@@ -21,8 +21,8 @@ endif
++ endif
 + 
 + #CXXFLAGS = -Wall -Wno-unknown-pragmas -Winline $(DBG) $(OPT) 
 + CXXFLAGS = -Wno-unknown-pragmas $(DBG) $(OPT) 
@@ -65,6 +78,102 @@ index 0000000..23c4d6d
 + 
 + SRCS  = area.cc bank.cc mat.cc main.cc Ucache.cc io.cc technology.cc basic_circuit.cc parameter.cc \
 + 		decoder.cc component.cc uca.cc subarray.cc wire.cc htree2.cc extio.cc extio_technology.cc \
++ 		cacti_interface.cc router.cc nuca.cc crossbar.cc arbiter.cc powergating.cc TSV.cc memorybus.cc \
++ 		memcad.cc memcad_parameters.cc
++ 		
++ 
++ OBJS = $(patsubst %.cc,obj_$(TAG)/%.o,$(SRCS))
++ PYTHONLIB_SRCS = $(patsubst main.cc, ,$(SRCS)) obj_$(TAG)/cacti_wrap.cc
++ PYTHONLIB_OBJS = $(patsubst %.cc,%.o,$(PYTHONLIB_SRCS)) 
++diff --git a/io.cc b/io.cc
++index e6037da..8ed3300 100644
++--- a/io.cc
+++++ b/io.cc
++@@ -2730,21 +2730,21 @@ void output_data_csv(const uca_org_t & fin_res, string fn)
++   file.close();
++ }
++ 
++ 
++ 
++ void output_UCA(uca_org_t *fr)
++ {
++ 	if(g_ip->is_3d_mem)
++ 	{
++ 
++-		cout<<"-------  CACTI (version "<< VER_MAJOR_CACTI <<"."<< VER_MINOR_CACTI<<"."VER_COMMENT_CACTI
+++		cout<<"-------  CACTI (version "<< VER_MAJOR_CACTI <<"."<< VER_MINOR_CACTI<<"." VER_COMMENT_CACTI
++ 								<< " of " << VER_UPDATE_CACTI << ") 3D DRAM Main Memory  -------"<<endl;
++ 
++ 		cout << "\nMemory Parameters:\n";
++ 		cout << "	Total memory size (Gb): " <<
++ 				(int) (g_ip->cache_sz) << endl;
++ 		if(g_ip->num_die_3d>1)
++ 		{
++ 			cout << "	Stacked die count: " << (int) g_ip->num_die_3d << endl;
++ 			if(g_ip->TSV_proj_type == 1)
++ 				cout << "	TSV projection: industrial conservative"  << endl;
++@@ -2807,31 +2807,31 @@ void output_UCA(uca_org_t *fr)
++ 	else // if(!g_ip->is_3d_mem)
++ 	{
++   //    if (NUCA)
++   if (0) {
++     cout << "\n\n Detailed Bank Stats:\n";
++     cout << "    Bank Size (bytes): %d\n" <<
++                                      (int) (g_ip->cache_sz);
++   }
++   else {
++     if (g_ip->data_arr_ram_cell_tech_type == 3) {
++-      cout << "\n---------- CACTI (version "<< VER_MAJOR_CACTI <<"."<< VER_MINOR_CACTI<<"."VER_COMMENT_CACTI
+++      cout << "\n---------- CACTI (version "<< VER_MAJOR_CACTI <<"."<< VER_MINOR_CACTI<<"." VER_COMMENT_CACTI
++ 								<< " of " << VER_UPDATE_CACTI << "), Uniform Cache Access " <<
++         "Logic Process Based DRAM Model ----------\n";
++     }
++     else if (g_ip->data_arr_ram_cell_tech_type == 4) {
++-      cout << "\n---------- CACTI (version "<< VER_MAJOR_CACTI <<"."<< VER_MINOR_CACTI<<"."VER_COMMENT_CACTI
+++      cout << "\n---------- CACTI (version "<< VER_MAJOR_CACTI <<"."<< VER_MINOR_CACTI<<"." VER_COMMENT_CACTI
++ 								<< " of " << VER_UPDATE_CACTI << "), Uniform" <<
++         "Cache Access Commodity DRAM Model ----------\n";
++     }
++     else {
++-      cout << "\n---------- CACTI (version "<< VER_MAJOR_CACTI <<"."<< VER_MINOR_CACTI<<"."VER_COMMENT_CACTI
+++      cout << "\n---------- CACTI (version "<< VER_MAJOR_CACTI <<"."<< VER_MINOR_CACTI<<"." VER_COMMENT_CACTI
++ 								<< " of " << VER_UPDATE_CACTI << "), Uniform Cache Access "
++         "SRAM Model ----------\n";
++     }
++     cout << "\nCache Parameters:\n";
++     cout << "    Total cache size (bytes): " <<
++       (int) (g_ip->cache_sz) << endl;
++   }
++ 
++   cout << "    Number of banks: " << (int) g_ip->nbanks << endl;
++   if (g_ip->fully_assoc|| g_ip->pure_cam)
++diff --git a/nuca.cc b/nuca.cc
++index 02e44a1..05b1bbc 100644
++--- a/nuca.cc
+++++ b/nuca.cc
++@@ -36,21 +36,21 @@
++ #include <assert.h>
++ 
++ unsigned int MIN_BANKSIZE=65536;
++ #define FIXED_OVERHEAD 55e-12 /* clock skew and jitter in s. Ref: Hrishikesh et al ISCA 01 */
++ #define LATCH_DELAY 28e-12 /* latch delay in s (later should use FO4 TODO) */
++ #define CONTR_2_BANK_LAT 0
++ 
++ int cont_stats[2 /*l2 or l3*/][5/* cores */][ROUTER_TYPES][7 /*banks*/][8 /* cycle time */];
++ 
++   Nuca::Nuca(
++-      /*TechnologyParameter::*/DeviceType *dt = &(g_tp.peri_global)
+++      /*TechnologyParameter::*/DeviceType *dt
++       ):deviceType(dt)
++ {
++   init_cont();
++ }
++ 
++ void
++ Nuca::init_cont()
++ {
++   FILE *cont;
++   char line[5000];
 -- 
 2.53.0
 
