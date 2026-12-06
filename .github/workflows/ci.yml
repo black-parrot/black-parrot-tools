@@ -146,10 +146,19 @@ jobs:
           tar -C install -czf tools-${{ matrix.platform }}.tar.gz .
 
       - uses: actions/upload-artifact@v7
+        id: upload
         with:
           name: tools-${{ matrix.platform }}
           path: tools-${{ matrix.platform }}.tar.gz
           retention-days: 30
+
+      # Download link for this run's package, on the run's summary page
+      - name: Link the package
+        env:
+          URL: ${{ steps.upload.outputs.artifact-url }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          echo "- **${PLATFORM}**: [tools-${PLATFORM}]($URL)" >> "$GITHUB_STEP_SUMMARY"
 
   # Builds BlackParrot with the packaged tools and runs its demo program
   canary:
@@ -220,6 +229,11 @@ jobs:
           tag="$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
           {
             echo "Tools built and tested by [CI]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) at $GITHUB_SHA."
+            echo
+            for f in tools-*.tar.gz; do
+              p=${f#tools-}; p=${p%.tar.gz}
+              echo "- **$p**: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/$f"
+            done
             echo
             echo '```'
             make -s versions

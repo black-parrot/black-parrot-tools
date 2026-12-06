@@ -126,14 +126,17 @@ Issue categories we appreciate:
 
 Every merge to master that passes CI is published as a [GitHub release](https://github.com/black-parrot/black-parrot-tools/releases) named `<date>-<commit>`, with one tarball per platform and the tool versions in its notes.
 The newest 10 of these releases are kept.
-The newest is always at a stable URL:
+The newest is always at a stable URL for each platform:
 
     curl -LO https://github.com/black-parrot/black-parrot-tools/releases/latest/download/tools-ubuntu26.04.tar.gz
+    curl -LO https://github.com/black-parrot/black-parrot-tools/releases/latest/download/tools-rhel10.tar.gz
+
+Each release's notes also link that release's tarball for each platform.
 
 The tarballs unpack into an install directory (`bin/`, `share/`, ...).
 Some tools, such as Verilator, embed their install path, so use them from the path CI built them at or rebuild locally.
 These releases are experimental and there is no guarantee they will work on your machine, especially across OS differences.
-Each CI run also uploads the same tarballs as `tools-<platform>` workflow artifacts.
+Each CI run, including on PRs, also uploads the same tarballs as `tools-<platform>` workflow artifacts and links each one from the run's summary page.
 
 `make versions` prints what each tool is pinned to.
 Tool versions are bumped weekly by the Bump tools workflow (`make bump.<tool>`), and Dependabot keeps the Actions versions, base image digests and Python packages current.
