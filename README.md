@@ -55,9 +55,9 @@ Submodules are omitted; explore them by following their hyperlinks.
                 |---macos.yml               # best-effort native macOS builds
                 |---alert.yml               # opens/closes issues for failures on master and bump PRs
             |---dependabot.yml              # weekly Actions, base image and Python updates
-        |---Makefile                        # all build, smoke test and maintenance targets
+        |---Makefile                        # build targets (includes ci/ci.mk)
         |---patches                         # local changes to tools, as git format-patch files
-        |---test                            # small inputs for the smoke tests
+        |---ci                              # CI targets (ci.mk: smoke tests, canary, bump) and smoke test inputs
         |---docker
             |---Dockerfile.ubuntu26.04      # Dockerfile for Ubuntu 26.04 LTS
             |---Dockerfile.rhel10           # Dockerfile for RHEL 10 (AlmaLinux 10 base)
@@ -65,22 +65,6 @@ Submodules are omitted; explore them by following their hyperlinks.
             |---requirements.txt            # pinned python requirements for docker images
             |---Brewfile                    # Homebrew packages for native macOS builds
 
-
-## Testing
-
-Tests are make targets, and CI runs the same targets:
-
-    make smoke;           # runs every smoke test
-    make smoke.verilator; # runs one tool on the inputs in test/
-    make canary;          # builds BlackParrot with the installed tools and runs its demo program
-
-Each smoke test does real work on a small input in test/: Verilator builds and runs a self-checking bench, yosys synthesizes it through `read_slang`, Surelog elaborates it to UHDM, axe checks a memory trace against two models, bsg_sv2v runs its Python stage on a GTECH netlist (the DC step needs a license), and bsg_fakeram generates an SRAM.
-CI runs each tool's smoke test right after building it.
-
-The canary clones BlackParrot (`BP_REF`, default `master`; `BP_URL` picks the repo), builds its libraries and a Verilator model of `e_bp_default_cfg`, and runs the demo program.
-CI runs it against the packaged tools, so a tool bump that breaks BlackParrot fails CI.
-
-To reproduce CI exactly, run these targets inside a platform image (see Docker Containerization below), or run the whole GitHub Actions workflow locally with [act](https://github.com/nektos/act).
 
 ## Docker Containerization
 
@@ -126,14 +110,17 @@ Issue categories we appreciate:
 
 Every merge to master that passes CI is published as a [GitHub release](https://github.com/black-parrot/black-parrot-tools/releases) named `<date>-<commit>`, with one tarball per platform and the tool versions in its notes.
 The newest 10 of these releases are kept.
-The newest is always at a stable URL:
+The newest is always at a stable URL for each platform:
 
     curl -LO https://github.com/black-parrot/black-parrot-tools/releases/latest/download/tools-ubuntu26.04.tar.gz
+    curl -LO https://github.com/black-parrot/black-parrot-tools/releases/latest/download/tools-rhel10.tar.gz
+
+Each release's notes also link that release's tarball for each platform.
 
 The tarballs unpack into an install directory (`bin/`, `share/`, ...).
 Some tools, such as Verilator, embed their install path, so use them from the path CI built them at or rebuild locally.
 These releases are experimental and there is no guarantee they will work on your machine, especially across OS differences.
-Each CI run also uploads the same tarballs as `tools-<platform>` workflow artifacts.
+Each CI run, including on PRs, also uploads the same tarballs as `tools-<platform>` workflow artifacts and links each one from the run's summary page.
 
 `make versions` prints what each tool is pinned to.
 Tool versions are bumped weekly by the Bump tools workflow (`make bump.<tool>`), and Dependabot keeps the Actions versions, base image digests and Python packages current.
