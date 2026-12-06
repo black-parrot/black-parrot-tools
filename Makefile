@@ -5,6 +5,11 @@
 ## or editing a patch rebuilds it. Patched tools build from a scratch clone in
 ## $(BP_WORK_DIR)/<tool>/src, so submodule checkouts are never modified.
 
+# Apple's /usr/bin/make is GNU make 3.81; Homebrew's make installs as gmake
+ifeq ($(filter 4.% 5.%,$(MAKE_VERSION)),)
+$(error GNU make 4 or newer is required (this is $(MAKE_VERSION)); on macOS, run gmake)
+endif
+
 SHELL        := /bin/bash
 .SHELLFLAGS  := -eo pipefail -c
 .DEFAULT_GOAL := help
@@ -29,6 +34,17 @@ SHA1   := $(if $(shell command -v sha1sum),sha1sum,shasum)
 # Linker flags for release builds (Apple's linker has its own spelling)
 ifeq ($(shell uname -s),Darwin)
 LINK_STRIP ?= -Wl,-dead_strip
+
+# macOS: dependencies come from docker/Brewfile. Apple's bison, flex and java
+# are too old or stubs, and Homebrew keeps these packages off the default
+# search paths, so put them first.
+HOMEBREW_PREFIX ?= $(shell brew --prefix 2>/dev/null)
+ifneq ($(HOMEBREW_PREFIX),)
+brew_opt := $(HOMEBREW_PREFIX)/opt
+export PATH := $(brew_opt)/bison/bin:$(brew_opt)/flex/bin:$(brew_opt)/openjdk/bin:$(PATH)
+export CPATH := $(brew_opt)/flex/include$(if $(CPATH),:$(CPATH))
+export CMAKE_PREFIX_PATH := $(subst $(eval) ,:,$(addprefix $(brew_opt)/,readline libffi tcl-tk flex))$(if $(CMAKE_PREFIX_PATH),:$(CMAKE_PREFIX_PATH))
+endif
 else
 LINK_STRIP ?= -s -Wl,--gc-sections
 endif
