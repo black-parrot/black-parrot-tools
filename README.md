@@ -66,22 +66,6 @@ Submodules are omitted; explore them by following their hyperlinks.
             |---Brewfile                    # Homebrew packages for native macOS builds
 
 
-## Testing
-
-Tests are make targets, and CI runs the same targets:
-
-    make smoke;           # runs every smoke test
-    make smoke.verilator; # runs one tool on the inputs in ci/
-    make canary;          # builds BlackParrot with the installed tools and runs its demo program
-
-Each smoke test does real work on a small input in ci/: Verilator builds and runs a self-checking bench, yosys synthesizes it through `read_slang`, Surelog elaborates it to UHDM, axe checks a memory trace against two models, bsg_sv2v runs its Python stage on a GTECH netlist (the DC step needs a license), and bsg_fakeram generates an SRAM.
-CI runs each tool's smoke test right after building it.
-
-The canary clones BlackParrot (`BP_REF`, default `master`; `BP_URL` picks the repo), builds its libraries and a Verilator model of `e_bp_default_cfg`, and runs the demo program.
-CI runs it against the packaged tools, so a tool bump that breaks BlackParrot fails CI.
-
-To reproduce CI exactly, run these targets inside a platform image (see Docker Containerization below), or run the whole GitHub Actions workflow locally with [act](https://github.com/nektos/act).
-
 ## Docker Containerization
 
 We provide Dockerfiles in docker/ to (mostly) match our internal build environments.
@@ -104,7 +88,7 @@ When this repo is a submodule, the meta-repo is mounted, since installs go there
 docker/Brewfile is the macOS counterpart of the Dockerfiles: it lists the Homebrew packages the tools need to build natively on macOS (Apple Silicon).
 On macOS the Makefile puts Homebrew's bison, flex, openjdk, readline, libffi and tcl-tk first on the search paths, since Apple's versions are too old or missing.
 Use `gmake`, Homebrew's GNU make, because Apple's make (3.81) is too old.
-CI builds and smoke tests every tool this way on every PR (.github/workflows/macos.yml), as a best-effort check that doesn't block merging.
+CI builds every tool this way on every PR (.github/workflows/macos.yml), as a best-effort check that doesn't block merging.
 
     brew bundle --file docker/Brewfile;              # installs the dependencies
     python3 -m venv venv && venv/bin/pip install -r docker/requirements.txt && export PATH=$PWD/venv/bin:$PATH
