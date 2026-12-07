@@ -88,6 +88,7 @@ When this repo is a submodule, the meta-repo is mounted, since installs go there
 
 docker/Brewfile is the macOS counterpart of the Dockerfiles: it lists the Homebrew packages the tools need to build natively on macOS (Apple Silicon).
 On macOS the Makefile puts Homebrew's bison, flex, openjdk, readline, libffi and tcl-tk first on the search paths, since Apple's versions are too old or missing.
+It also adds Homebrew's include and lib directories to `CPATH` and `LIBRARY_PATH`, because Verilator models built with FST tracing need lz4; to build traced models outside the Makefile, add `$(brew --prefix)/include` to `CPATH` and `$(brew --prefix)/lib` to `LIBRARY_PATH` yourself.
 Use `gmake`, Homebrew's GNU make, because Apple's make (3.81) is too old.
 CI builds and smoke tests every tool this way on every PR (.github/workflows/macos.yml), as a best-effort check that doesn't block merging.
 

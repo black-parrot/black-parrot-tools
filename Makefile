@@ -42,7 +42,8 @@ HOMEBREW_PREFIX ?= $(shell brew --prefix 2>/dev/null)
 ifneq ($(HOMEBREW_PREFIX),)
 brew_opt := $(HOMEBREW_PREFIX)/opt
 export PATH := $(brew_opt)/bison/bin:$(brew_opt)/flex/bin:$(brew_opt)/openjdk/bin:$(PATH)
-export CPATH := $(brew_opt)/flex/include$(if $(CPATH),:$(CPATH))
+export CPATH := $(brew_opt)/flex/include:$(HOMEBREW_PREFIX)/include$(if $(CPATH),:$(CPATH))
+export LIBRARY_PATH := $(HOMEBREW_PREFIX)/lib$(if $(LIBRARY_PATH),:$(LIBRARY_PATH))
 export CMAKE_PREFIX_PATH := $(subst $(eval) ,:,$(addprefix $(brew_opt)/,readline libffi tcl-tk flex))$(if $(CMAKE_PREFIX_PATH),:$(CMAKE_PREFIX_PATH))
 endif
 else
