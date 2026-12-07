@@ -126,5 +126,10 @@ These releases are experimental and there is no guarantee they will work on your
 The macOS tools link against Homebrew libraries, so install docker/Brewfile first (see macOS above); the binaries are unsigned, so if a browser download is quarantined, clear it with `xattr -dr com.apple.quarantine`.
 Each CI run, including on PRs, also uploads the same tarballs as `tools-<platform>` workflow artifacts and links each one from the run's summary page.
 
+CI caches each tool's build under a hash of its submodule commit, its patches, the Makefile and the image's Dockerfile (the Brewfile on macOS), plus the month.
+A run therefore rebuilds only the tools whose inputs changed (a bump PR rebuilds just the bumped tool), and every tool at least monthly.
+Cached tools are still smoke tested in every run, and the package and canary use all of them.
+To force a full rebuild, run the CI or macOS workflow manually with `rebuild_tools` checked.
+
 `make versions` prints what each tool is pinned to.
 Tool versions are bumped weekly by the Bump tools workflow (`make bump.<tool>`), and Dependabot keeps the Actions versions, base image digests and Python packages current.

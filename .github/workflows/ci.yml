@@ -20,6 +20,10 @@ on:
         description: Rebuild the CI images without the layer cache
         type: boolean
         default: false
+      rebuild_tools:
+        description: Rebuild the tools instead of using cached builds
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -105,19 +109,61 @@ jobs:
 
       - uses: actions/checkout@v7
 
+      # A tool's build depends only on its submodule commit, its patches, the
+      # Makefile and the image's Dockerfile, so its packed install is cached
+      # under a hash of those (gitlinks and blob ids from git ls-tree). A bump
+      # PR therefore rebuilds only the bumped tool; the rest restore from the
+      # cache master saved. The month is in the key too, so every tool still
+      # rebuilds at least monthly against the current base image.
+      - name: Compute cache key
+        id: key
+        run: |
+          case $TOOL in
+            surelog) dir=Surelog ;;
+            *)       dir=$TOOL ;;
+          esac
+          hash=$(git ls-tree -r HEAD -- "$dir" "patches/$dir" Makefile \
+            "docker/Dockerfile.$PLATFORM" docker/requirements.txt | sha256sum | cut -c1-16)
+          echo "key=tools-$PLATFORM-$TOOL-$(date -u +%Y%m)-$hash" >> "$GITHUB_OUTPUT"
+
+      - name: Restore cached build
+        id: cache
+        if: inputs.rebuild_tools != true
+        uses: actions/cache/restore@v6
+        with:
+          path: install-${{ matrix.tool }}.tar.gz
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Unpack cached build
+        if: steps.cache.outputs.cache-hit == 'true'
+        run: mkdir install && tar -C install -xzf "install-$TOOL.tar.gz"
+
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and smoke test ${{ matrix.tool }}
+      - name: Build ${{ matrix.tool }}
+        if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          make -C docker run PLATFORM="$PLATFORM" IMAGE="$IMAGE" \
-            CMD="make build.$TOOL smoke.$TOOL"
+          make -C docker run PLATFORM="$PLATFORM" IMAGE="$IMAGE" CMD="make build.$TOOL"
+
+      # Runs on cached builds too: checks the tool still works in this image
+      - name: Smoke test ${{ matrix.tool }}
+        run: |
+          make -C docker run PLATFORM="$PLATFORM" IMAGE="$IMAGE" CMD="make smoke.$TOOL"
 
       - name: Pack installation
+        if: steps.cache.outputs.cache-hit != 'true'
         run: tar -C install -czf install-${{ matrix.tool }}.tar.gz .
+
+      - name: Save build to cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: install-${{ matrix.tool }}.tar.gz
+          key: ${{ steps.key.outputs.key }}
 
       - uses: actions/upload-artifact@v7
         with:

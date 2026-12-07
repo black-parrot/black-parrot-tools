@@ -12,6 +12,11 @@ on:
     branches: [master, main, 'ci_*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      rebuild_tools:
+        description: Rebuild the tools instead of using cached builds
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -40,6 +45,33 @@ jobs:
         with:
           persist-credentials: false
 
+      # Same scheme as ci.yml, with the Brewfile in place of the Dockerfile.
+      # Homebrew package updates on the runner aren't in the key; the smoke
+      # test below catches a cached build they break, and the monthly key
+      # rebuilds everything anyway.
+      - name: Compute cache key
+        id: key
+        run: |
+          case $TOOL in
+            surelog) dir=Surelog ;;
+            *)       dir=$TOOL ;;
+          esac
+          hash=$(git ls-tree -r HEAD -- "$dir" "patches/$dir" Makefile docker/Brewfile \
+            docker/requirements.txt | shasum -a 256 | cut -c1-16)
+          echo "key=tools-macos-arm64-$TOOL-$(date -u +%Y%m)-$hash" >> "$GITHUB_OUTPUT"
+
+      - name: Restore cached build
+        id: cache
+        if: inputs.rebuild_tools != true
+        uses: actions/cache/restore@v6
+        with:
+          path: install-${{ matrix.tool }}.tar.gz
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Unpack cached build
+        if: steps.cache.outputs.cache-hit == 'true'
+        run: mkdir install && tar -C install -xzf "install-$TOOL.tar.gz"
+
       # Same steps as the README's macOS section: docker/Brewfile, then gmake
       # (the Makefile adds Homebrew's keg-only packages to the search paths)
       - name: Install dependencies
@@ -51,11 +83,24 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install -r docker/requirements.txt
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
-      - name: Build and smoke test ${{ matrix.tool }}
-        run: gmake "build.$TOOL" "smoke.$TOOL"
+      - name: Build ${{ matrix.tool }}
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: gmake "build.$TOOL"
+
+      # Runs on cached builds too: checks the tool still works on this runner
+      - name: Smoke test ${{ matrix.tool }}
+        run: gmake "smoke.$TOOL"
 
       - name: Pack installation
+        if: steps.cache.outputs.cache-hit != 'true'
         run: tar -C install -czf "install-$TOOL.tar.gz" .
+
+      - name: Save build to cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: install-${{ matrix.tool }}.tar.gz
+          key: ${{ steps.key.outputs.key }}
 
       - uses: actions/upload-artifact@v7
         with:
