@@ -67,9 +67,10 @@ $(addprefix smoke.,$(TOOLS)): smoke.%: ## runs a tool on the inputs in ci/
 
 .PHONY: $(addprefix _smoke.,$(TOOLS))
 
-# Build and run a self-checking bench
+# Build and run a self-checking bench, with FST tracing compiled in (its
+# writer needs the lz4 headers at model build time)
 _smoke.verilator:
-	$(BP_BIN_DIR)/verilator --binary -j $(JOBS) --top-module smoke_tb \
+	$(BP_BIN_DIR)/verilator --binary --trace-fst -j $(JOBS) --top-module smoke_tb \
 		-Mdir $(SMOKE_DIR)/verilator/obj $(CI_DIR)/smoke.sv
 	$(SMOKE_DIR)/verilator/obj/Vsmoke_tb | tee $(SMOKE_DIR)/verilator/sim.log
 	grep -q '^PASS' $(SMOKE_DIR)/verilator/sim.log

@@ -20,7 +20,7 @@ RUN dnf install -y --setopt=install_weak_deps=False --setopt=tsflags=nodocs \
         libffi-devel libuuid-devel make numactl patch perl perl-FindBin \
         perl-ExtUtils-MakeMaker pkgconf-pkg-config procps-ng \
         python3 python3-devel python3-pip readline-devel rsync sed \
-        tar tcl tcl-devel unzip wget which xz zlib-devel \
+        tar tcl tcl-devel unzip wget which xz zlib-devel lz4-devel \
         ccache gperftools-devel iverilog \
     && dnf clean all && rm -rf /var/cache/dnf
 
