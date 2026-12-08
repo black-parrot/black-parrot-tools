@@ -73,6 +73,18 @@ jobs:
             exit 0
           fi
 
+          # Don't force-push over commits someone added to an open bump PR (e.g.
+          # regenerated patches); that PR is finished by hand and merged first
+          pr=$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number')
+          others=0
+          [ -z "$pr" ] || others=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$BRANCH" \
+                     -q '[.commits[].commit.author.email | select(. != "41898569+github-actions[bot]@users.noreply.github.com")] | length' \
+                     2>/dev/null || echo 0)
+          if [ "$others" != 0 ]; then
+            echo "::warning::$BRANCH has $others commit(s) not made by this workflow; leaving it as is"
+            exit 0
+          fi
+
           title="Bump ${SUMMARY/: / }"  # e.g. Bump yosys v0.70 -> v0.71
           git config user.name 'github-actions[bot]'
           git config user.email '41898569+github-actions[bot]@users.noreply.github.com'
@@ -82,8 +94,7 @@ jobs:
 
           body="Automated by the [Bump tools workflow]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) (\`make bump.$TOOL\`).
 
-          If CI fails because a patch in patches/$dir no longer applies, follow the Patches section of the README and push the regenerated patch to this branch."
-          pr=$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number')
+          If CI fails because a patch in patches/$dir no longer applies, follow the Patches section of the README and push the regenerated patch to this branch; later bumps then leave this PR alone until it is merged or closed."
           if [ -n "$pr" ]; then
             gh pr edit "$pr" --title "$title"
           else
