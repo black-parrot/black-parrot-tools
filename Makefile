@@ -35,6 +35,9 @@ SHA1   := $(if $(shell command -v sha1sum),sha1sum,shasum)
 ifeq ($(shell uname -s),Darwin)
 LINK_STRIP ?= -Wl,-dead_strip
 ORIGIN_RPATH := @loader_path
+# Plugins (EQY) call functions that Yosys itself doesn't use. -dead_strip removes
+# those from the program, and the plugin then crashes calling address 0.
+_build.yosys: LINK_STRIP :=
 
 # macOS: dependencies come from docker/Brewfile. Apple's bison, flex and java
 # are too old or stubs, and Homebrew keeps these packages off the default
