@@ -1,7 +1,7 @@
 name: CI
 
 # Ported from .gitlab-ci.yml / .gitlab-ci.local.yml:
-#   build-image -> build-tools (build + smoke test) -> package -> canary
+#   build-image -> build-tools (build + smoke test) -> build-lec -> package -> canary
 # Every stage runs once per platform in docker/ (Dockerfile.<platform>).
 #
 # Jobs run on GitHub's newest Ubuntu VM (ubuntu-latest), which only hosts
@@ -171,10 +171,60 @@ jobs:
           path: install-${{ matrix.tool }}.tar.gz
           retention-days: 7
 
+  # Builds the Yosys equivalence checkers (SBY, EQY) on top of this run's Yosys
+  # and runs them on a good and a broken refactor: the LEC regression. They take
+  # seconds to build, so they aren't cached. EQY is compiled against Yosys,
+  # which is why it isn't in the build-tools matrix. Kepler-Formal
+  # (make tools_lec) isn't built in CI.
+  build-lec:
+    needs: build-tools
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu26.04, rhel10]
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}:${{ matrix.platform }}${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('-{0}', github.sha) || '' }}
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: install-${{ matrix.platform }}-yosys
+
+      - name: Unpack Yosys
+        run: mkdir install && tar -C install -xzf install-yosys.tar.gz
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build SBY and EQY
+        run: |
+          make -C docker run PLATFORM="$PLATFORM" IMAGE="$IMAGE" CMD="make build.sby build.eqy"
+
+      - name: LEC regression
+        run: |
+          make -C docker run PLATFORM="$PLATFORM" IMAGE="$IMAGE" CMD="make smoke.sby smoke.eqy"
+
+      # Includes the Yosys it was built with; package unpacks both
+      - name: Pack installation
+        run: tar -C install -czf install-lec.tar.gz .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: install-${{ matrix.platform }}-lec
+          path: install-lec.tar.gz
+          retention-days: 7
+
   # Replaces the GitLab scatter/gather jobs (package registry upload and
   # download): merges the per-tool installs into one artifact per platform.
   package:
-    needs: build-tools
+    needs: [build-tools, build-lec]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -242,7 +292,7 @@ jobs:
   # passed, so the required check doesn't change when the matrices do
   ci-ok:
     if: always()
-    needs: [lint-workflows, build-image, build-tools, package, canary]
+    needs: [lint-workflows, build-image, build-tools, build-lec, package, canary]
     runs-on: ubuntu-latest
     steps:
       - name: Check job results

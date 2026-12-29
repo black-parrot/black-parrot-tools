@@ -17,6 +17,7 @@ For most users, the following makefile targets will be the most useful:
     make tools_lite;     # minimal set of simulation tools
     make tools;          # standard tools
     make tools_bsg;      # additional tools for BSG users
+    make tools_lec;      # logic equivalence checkers
 
 
 Other useful targets (`make help` lists them all):
@@ -32,6 +33,21 @@ For example, for [Verilator](https://github.com/verilator/verilator):
     make build.verilator;    # checks out the submodule and builds verilator if needed
     make rebuild.verilator;  # forces a rebuild
     make clean.verilator;    # removes its work directory and build stamp
+
+
+## Logic Equivalence Checking
+
+These tools prove that a refactor didn't change what a module does.
+BlackParrot's `make lec` runs them on a module at a git ref and in your working tree.
+
+  - [EQY](https://github.com/YosysHQ/eqy) and [SBY](https://github.com/YosysHQ/sby) run on Yosys. They are part of `make tools` and the release tarballs, and CI checks that they pass a good refactor and reject a broken one.
+  - [Kepler-Formal](https://github.com/keplertech/kepler-formal) does sequential equivalence checking and doesn't depend on register names. Only `make tools_lec` builds it: CI doesn't build or test it, it isn't in the release tarballs, and it is bumped by hand (`make bump.kepler-formal`).
+
+EQY's plugins only load into the Yosys they were compiled with, so a Yosys bump rebuilds EQY.
+
+Kepler-Formal needs packages that the Docker images don't have. On Ubuntu:
+
+    apt install libboost-dev libboost-iostreams-dev capnproto libcapnp-dev libtbb-dev libspdlog-dev libfmt-dev doxygen
 
 
 ## Patches

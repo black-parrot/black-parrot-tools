@@ -34,6 +34,7 @@ SHA1   := $(if $(shell command -v sha1sum),sha1sum,shasum)
 # Linker flags for release builds (Apple's linker has its own spelling)
 ifeq ($(shell uname -s),Darwin)
 LINK_STRIP ?= -Wl,-dead_strip
+ORIGIN_RPATH := @loader_path
 
 # macOS: dependencies come from docker/Brewfile. Apple's bison, flex and java
 # are too old or stubs, and Homebrew keeps these packages off the default
@@ -48,29 +49,39 @@ export CMAKE_PREFIX_PATH := $(subst $(eval) ,:,$(addprefix $(brew_opt)/,readline
 endif
 else
 LINK_STRIP ?= -s -Wl,--gc-sections
+ORIGIN_RPATH := $$ORIGIN
 endif
 
-TOOLS := verilator surelog yosys axe bsg_sv2v bsg_fakeram
+TOOLS := verilator surelog yosys axe bsg_sv2v bsg_fakeram sby eqy kepler-formal
 
 # submodule directory for each tool
-dir.verilator   := verilator
-dir.surelog     := Surelog
-dir.yosys       := yosys
-dir.axe         := axe
-dir.bsg_sv2v    := bsg_sv2v
-dir.bsg_fakeram := bsg_fakeram
+dir.verilator     := verilator
+dir.surelog       := Surelog
+dir.yosys         := yosys
+dir.axe           := axe
+dir.bsg_sv2v      := bsg_sv2v
+dir.bsg_fakeram   := bsg_fakeram
+dir.sby           := sby
+dir.eqy           := eqy
+dir.kepler-formal := kepler-formal
 
-# build stamp key: <submodule sha in the index>[-<patch hash>]
+# tools a tool is compiled against: they are built first, and a tool is rebuilt
+# when one of them changes (EQY's plugins only load into the Yosys they were
+# built with)
+deps.eqy := yosys
+
+# build stamp key: <submodule sha in the index>[-<patch hash>][-<hash of deps' keys>]
 sha     = $(shell git -C $(TOP) ls-files -s $(dir.$(1)) | cut -d' ' -f2)
 patches = $(sort $(wildcard $(BP_PATCH_DIR)/$(dir.$(1))/*.patch))
-key     = $(call sha,$(1))$(if $(call patches,$(1)),-$(shell cat $(call patches,$(1)) | $(SHA1) | cut -c1-12))
+own_key = $(call sha,$(1))$(if $(call patches,$(1)),-$(shell cat $(call patches,$(1)) | $(SHA1) | cut -c1-12))
+key     = $(call own_key,$(1))$(if $(deps.$(1)),-$(shell echo $(foreach d,$(deps.$(1)),$(call own_key,$(d))) | $(SHA1) | cut -c1-12))
 stamp   = $(BP_STAMP_DIR)/$(1).build.$(call key,$(1))
 
 ##########################################################
 ## Top-level targets
 ##########################################################
 
-.PHONY: help tools_lite tools tools_bsg checkout clean
+.PHONY: help tools_lite tools tools_bsg tools_lec checkout clean
 
 help: ## lists targets
 	@grep -hE '^[^#[:space:]].*:.*## ' $(MAKEFILE_LIST) \
@@ -82,11 +93,15 @@ tools_lite: build.verilator
 	@$(MAKE) strip
 
 tools: ## builds the standard tools
-tools: tools_lite build.surelog build.yosys build.axe
+tools: tools_lite build.surelog build.yosys build.axe build.sby build.eqy
 	@$(MAKE) strip
 
 tools_bsg: ## builds the standard tools plus BSG tools (bsg_sv2v, bsg_fakeram)
 tools_bsg: tools build.bsg_sv2v build.bsg_fakeram
+	@$(MAKE) strip
+
+tools_lec: ## builds the logic equivalence checkers (yosys, sby, eqy, kepler-formal)
+tools_lec: build.yosys build.sby build.eqy build.kepler-formal
 	@$(MAKE) strip
 
 checkout: ## checks out every tool submodule
@@ -105,6 +120,7 @@ $(addprefix checkout.,$(TOOLS)): checkout.%: ## checks out a tool's submodule (r
 	git -C $(TOP) submodule update --init --recursive $(dir.$*)
 
 $(addprefix build.,$(TOOLS)): build.%: ## builds a tool if its submodule or patches changed
+	$(if $(deps.$*),@$(MAKE) $(addprefix build.,$(deps.$*)))
 	@$(MAKE) $(call stamp,$*)
 
 $(addprefix rebuild.,$(TOOLS)): rebuild.%: ## forces a rebuild of a tool
@@ -164,6 +180,33 @@ _build.surelog:
 
 _build.yosys:
 	$(call cmake_build,yosys,)
+
+# Python only; runs the yosys next to it
+_build.sby:
+	$(call patched_src,sby)
+	$(MAKE) -C $(call src,sby) install PREFIX=$(BP_INSTALL_DIR)
+
+# Yosys plugins and a Python driver
+_build.eqy:
+	$(call patched_src,eqy)
+	$(MAKE) -C $(call src,eqy) -j $(JOBS) build YOSYS_CONFIG=$(BP_BIN_DIR)/yosys-config
+	$(MAKE) -C $(call src,eqy) install PREFIX=$(BP_INSTALL_DIR) YOSYS_CONFIG=$(BP_BIN_DIR)/yosys-config
+
+# Needs more packages than the other tools (see the README), so only tools_lec
+# builds it. It installs shared libraries and headers next to the program, so it
+# gets a prefix of its own in lib/kepler-formal.
+kepler_dir = $(BP_INSTALL_DIR)/lib/kepler-formal
+_build.kepler-formal:
+	cmake -B $(BP_WORK_DIR)/kepler-formal -S $(TOP)/kepler-formal \
+		-DCMAKE_INSTALL_PREFIX=$(kepler_dir) \
+		-DCMAKE_INSTALL_RPATH='$(ORIGIN_RPATH)/../lib' \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DENABLE_UNIT_TESTS=OFF \
+		-DCMAKE_EXE_LINKER_FLAGS="$(LINK_STRIP) $(LDFLAGS)"
+	cmake --build $(BP_WORK_DIR)/kepler-formal -j $(JOBS)
+	rm -rf $(kepler_dir)
+	cmake --install $(BP_WORK_DIR)/kepler-formal
+	ln -sf ../lib/kepler-formal/bin/kepler-formal $(BP_BIN_DIR)/kepler-formal
 
 _build.axe:
 	$(call patched_src,axe)

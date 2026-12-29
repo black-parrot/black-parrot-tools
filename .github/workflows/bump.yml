@@ -36,7 +36,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tool: [verilator, surelog, yosys, axe, bsg_sv2v, bsg_fakeram]
+        # not kepler-formal: CI doesn't build it, so nothing would test the bump
+        tool: [verilator, surelog, yosys, axe, bsg_sv2v, bsg_fakeram, sby, eqy]
     env:
       TOOL: ${{ matrix.tool }}
       BRANCH: bump/${{ matrix.tool }}
