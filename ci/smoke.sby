@@ -1,0 +1,27 @@
+[tasks]
+refactored
+broken
+
+[options]
+mode prove
+aigsmt none
+refactored: expect pass
+broken: expect fail
+
+[engines]
+abc pdr
+
+[script]
+read_slang smoke_lec.sv --top smoke_lec
+rename smoke_lec gold
+refactored: read_slang smoke_lec.sv --top smoke_lec -D REFACTORED
+broken: read_slang smoke_lec.sv --top smoke_lec -D BROKEN
+rename smoke_lec gate
+proc
+setundef -undriven -init -zero
+miter -equiv -make_assert -flatten gold gate miter
+prep -top miter
+setundef -init -zero
+
+[files]
+smoke_lec.sv

@@ -108,10 +108,55 @@ jobs:
           path: install-${{ matrix.tool }}.tar.gz
           retention-days: 7
 
+  # Same as build-lec in ci.yml: SBY and EQY on top of this run's Yosys, checked
+  # on a good and a broken refactor
+  build-lec:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: install-macos-arm64-yosys
+
+      - name: Unpack Yosys
+        run: mkdir install && tar -C install -xzf install-yosys.tar.gz
+
+      - name: Install dependencies
+        run: brew bundle --file docker/Brewfile
+
+      - name: Python venv
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -r docker/requirements.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Build SBY and EQY
+        run: gmake build.sby build.eqy
+
+      - name: LEC regression
+        run: gmake smoke.sby smoke.eqy
+
+      - name: Pack installation
+        run: tar -C install -czf install-lec.tar.gz .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: install-macos-arm64-lec
+          path: install-lec.tar.gz
+          retention-days: 7
+
   # Merges the per-tool installs into tools-macos-arm64, which release.yml
   # attaches to the release when this workflow passes
   package:
-    needs: build
+    needs: [build, build-lec]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8

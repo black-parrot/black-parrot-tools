@@ -17,3 +17,12 @@
 [submodule "bsg_fakeram"]
     path = bsg_fakeram
     url = https://github.com/bespoke-silicon-group/bsg_fakeram
+[submodule "eqy"]
+	path = eqy
+	url = https://github.com/YosysHQ/eqy.git
+[submodule "sby"]
+	path = sby
+	url = https://github.com/YosysHQ/sby.git
+[submodule "kepler-formal"]
+	path = kepler-formal
+	url = https://github.com/keplertech/kepler-formal.git

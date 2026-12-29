@@ -1,0 +1,12 @@
+[gold]
+read_slang smoke_lec.sv --top smoke_lec
+prep -top smoke_lec
+
+[gate]
+read_slang smoke_lec.sv --top smoke_lec -D REFACTORED
+prep -top smoke_lec
+
+[strategy sby]
+use sby
+engine abc pdr
+option aigsmt none
