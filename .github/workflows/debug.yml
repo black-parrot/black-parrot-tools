@@ -1,0 +1,37 @@
+name: EQY macOS debug (temporary)
+on:
+  push:
+    branches: [ci_eqy_macos_debug]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  debug:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: install-macos-arm64-yosys
+          run-id: 52500917449
+          github-token: ${{ github.token }}
+      - run: mkdir install && tar -C install -xzf install-yosys.tar.gz
+      - run: brew bundle --file docker/Brewfile > /dev/null
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q -r docker/requirements.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - run: gmake build.sby build.eqy
+      - name: Diagnose
+        run: |
+          set +e
+          export PATH="$PWD/install/bin:$PATH"
+          yosys -V; yosys-config --cxx --cxxflags --linkflags --ldflags --ldlibs --libs; cat install/bin/yosys-config | tail -60
+          c++ --version; otool -L install/bin/yosys install/share/yosys/plugins/eqy_partition.so
+          sh ci/debug.sh
