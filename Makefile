@@ -167,11 +167,11 @@ endef
 .PHONY: $(addprefix _build.,$(TOOLS))
 
 _build.verilator:
-	cd $(TOP)/verilator && autoconf
-	cd $(BP_WORK_DIR)/verilator && LDFLAGS="$(LINK_STRIP) $(LDFLAGS)" \
-		$(TOP)/verilator/configure --srcdir=$(TOP)/verilator --prefix=$(BP_INSTALL_DIR)
-	$(MAKE) -C $(BP_WORK_DIR)/verilator -j $(JOBS)
-	$(MAKE) -C $(BP_WORK_DIR)/verilator install
+	$(call patched_src,verilator)
+	cd $(call src,verilator) && autoconf && LDFLAGS="$(LINK_STRIP) $(LDFLAGS)" \
+		./configure --prefix=$(BP_INSTALL_DIR)
+	$(MAKE) -C $(call src,verilator) -j $(JOBS)
+	$(MAKE) -C $(call src,verilator) install
 
 # Nested deps (e.g. capnproto) still declare cmake_minimum_required < 3.5,
 # which CMake 4 rejects
