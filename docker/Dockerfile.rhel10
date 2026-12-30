@@ -22,6 +22,7 @@ RUN dnf install -y --setopt=install_weak_deps=False --setopt=tsflags=nodocs \
         python3 python3-devel python3-pip readline-devel rsync sed \
         tar tcl tcl-devel unzip wget which xz zlib-devel lz4-devel \
         ccache gperftools-devel iverilog \
+        boost-devel capnproto capnproto-devel tbb-devel \
     && dnf clean all && rm -rf /var/cache/dnf
 
 # Python packages in a venv that any user can run

@@ -18,6 +18,7 @@ RUN apt-get update -y && apt-get install -y --no-install-recommends \
         pkg-config tcl tcl-dev libreadline-dev libffi-dev \
         gperf \
         iverilog \
+        libboost-dev capnproto libcapnp-dev libtbb-dev \
         && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Python packages in a venv that any user can run

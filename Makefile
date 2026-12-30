@@ -84,7 +84,7 @@ stamp   = $(BP_STAMP_DIR)/$(1).build.$(call key,$(1))
 ## Top-level targets
 ##########################################################
 
-.PHONY: help tools_lite tools tools_bsg tools_lec checkout clean
+.PHONY: help tools_lite tools tools_bsg checkout clean
 
 help: ## lists targets
 	@grep -hE '^[^#[:space:]].*:.*## ' $(MAKEFILE_LIST) \
@@ -99,12 +99,8 @@ tools: ## builds the standard tools
 tools: tools_lite build.surelog build.yosys build.axe build.sby build.eqy
 	@$(MAKE) strip
 
-tools_bsg: ## builds the standard tools plus BSG tools (bsg_sv2v, bsg_fakeram)
-tools_bsg: tools build.bsg_sv2v build.bsg_fakeram
-	@$(MAKE) strip
-
-tools_lec: ## builds the logic equivalence checkers (yosys, sby, eqy, kepler-formal)
-tools_lec: build.yosys build.sby build.eqy build.kepler-formal
+tools_bsg: ## builds the standard tools plus BSG tools (bsg_sv2v, bsg_fakeram, kepler-formal)
+tools_bsg: tools build.bsg_sv2v build.bsg_fakeram build.kepler-formal
 	@$(MAKE) strip
 
 checkout: ## checks out every tool submodule
@@ -195,13 +191,15 @@ _build.eqy:
 	$(MAKE) -C $(call src,eqy) -j $(JOBS) build YOSYS_CONFIG=$(BP_BIN_DIR)/yosys-config
 	$(MAKE) -C $(call src,eqy) install PREFIX=$(BP_INSTALL_DIR) YOSYS_CONFIG=$(BP_BIN_DIR)/yosys-config
 
-# Needs more packages than the other tools (see the README), so only tools_lec
-# builds it. It installs shared libraries and headers next to the program, so it
-# gets a prefix of its own in lib/kepler-formal.
+# Needs more packages than the other tools (see the README). It installs shared
+# libraries and headers next to the program, so it gets a prefix of its own in
+# lib/kepler-formal. LIBDIR is set because RHEL defaults to lib64, where the
+# program wouldn't find its libraries.
 kepler_dir = $(BP_INSTALL_DIR)/lib/kepler-formal
 _build.kepler-formal:
 	cmake -B $(BP_WORK_DIR)/kepler-formal -S $(TOP)/kepler-formal \
 		-DCMAKE_INSTALL_PREFIX=$(kepler_dir) \
+		-DCMAKE_INSTALL_LIBDIR=lib \
 		-DCMAKE_INSTALL_RPATH='$(ORIGIN_RPATH)/../lib' \
 		-DCMAKE_BUILD_TYPE=Release \
 		-DENABLE_UNIT_TESTS=OFF \
