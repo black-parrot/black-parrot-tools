@@ -1,0 +1,28 @@
+name: Kepler check (temporary)
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu26.04, rhel10]
+    env:
+      IMAGE: kepler-check:local
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: make -C docker build PLATFORM="$PLATFORM" IMAGE="$IMAGE"
+      - run: make -C docker run PLATFORM="$PLATFORM" IMAGE="$IMAGE" CMD="make build.kepler-formal smoke.kepler-formal"
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew bundle --file docker/Brewfile && brew install boost capnp tbb
+      - run: gmake build.kepler-formal smoke.kepler-formal
