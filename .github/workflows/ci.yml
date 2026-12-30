@@ -175,7 +175,7 @@ jobs:
   # and runs them on a good and a broken refactor: the LEC regression. They take
   # seconds to build, so they aren't cached. EQY is compiled against Yosys,
   # which is why it isn't in the build-tools matrix. Kepler-Formal
-  # (make tools_lec) isn't built in CI.
+  # (make tools_bsg) isn't built in CI.
   build-lec:
     needs: build-tools
     runs-on: ubuntu-latest
