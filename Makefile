@@ -193,11 +193,13 @@ _build.eqy:
 
 # Needs more packages than the other tools (see the README). It installs shared
 # libraries and headers next to the program, so it gets a prefix of its own in
-# lib/kepler-formal.
+# lib/kepler-formal. LIBDIR is set because RHEL defaults to lib64, where the
+# program wouldn't find its libraries.
 kepler_dir = $(BP_INSTALL_DIR)/lib/kepler-formal
 _build.kepler-formal:
 	cmake -B $(BP_WORK_DIR)/kepler-formal -S $(TOP)/kepler-formal \
 		-DCMAKE_INSTALL_PREFIX=$(kepler_dir) \
+		-DCMAKE_INSTALL_LIBDIR=lib \
 		-DCMAKE_INSTALL_RPATH='$(ORIGIN_RPATH)/../lib' \
 		-DCMAKE_BUILD_TYPE=Release \
 		-DENABLE_UNIT_TESTS=OFF \

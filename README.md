@@ -44,9 +44,11 @@ BlackParrot's `make lec` runs them on a module at a git ref and in your working 
 
 EQY's plugins only load into the Yosys they were compiled with, so a Yosys bump rebuilds EQY.
 
-Kepler-Formal, and so `make tools_bsg`, needs packages that the Docker images don't have. On Ubuntu:
+Kepler-Formal, and so `make tools_bsg`, needs Boost, Cap'n Proto and TBB. The Docker images have them. For a native build:
 
-    apt install libboost-dev libboost-iostreams-dev capnproto libcapnp-dev libtbb-dev libspdlog-dev libfmt-dev doxygen
+    apt install libboost-dev capnproto libcapnp-dev libtbb-dev;         # Ubuntu
+    dnf install boost-devel capnproto capnproto-devel tbb-devel;        # RHEL (needs CRB)
+    brew install boost capnp tbb;                                       # macOS
 
 
 ## Patches
